@@ -3,7 +3,13 @@ import type { HttpResponse, RequestInit, Requester } from '../../src/jira/types'
 export type Step =
   | number
   | Error
-  | { status: number; headers?: Record<string, string>; body?: unknown; badJson?: boolean };
+  | {
+      status: number;
+      headers?: Record<string, string>;
+      body?: unknown;
+      badJson?: boolean;
+      empty?: boolean;
+    };
 
 export function response(step: Exclude<Step, Error | number> | number): HttpResponse {
   const s = typeof step === 'number' ? { status: step } : step;
@@ -18,7 +24,11 @@ export function response(step: Exclude<Step, Error | number> | number): HttpResp
       if ('badJson' in s && s.badJson) throw new SyntaxError('bad json');
       return 'body' in s ? s.body : {};
     },
-    text: async () => JSON.stringify('body' in s ? s.body : {}),
+    text: async () => {
+      if ('badJson' in s && s.badJson) return '{not json';
+      if ('empty' in s && s.empty) return '';
+      return JSON.stringify('body' in s ? s.body : {});
+    },
   };
 }
 

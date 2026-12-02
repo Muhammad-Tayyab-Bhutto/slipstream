@@ -39,6 +39,15 @@ describe('jira client: success paths', () => {
     expect(r).toEqual({ ok: true, status: 204, data: undefined });
   });
 
+  it('treats a successful response with an empty body as success (POST /issueLink returns 201 with no body)', async () => {
+    const { client } = make([{ status: 201, empty: true }]);
+    expect(await client.post('/rest/api/3/issueLink', {})).toEqual({
+      ok: true,
+      status: 201,
+      data: undefined,
+    });
+  });
+
   it('reports an unreadable success body as invalid-response without retrying', async () => {
     const { client, net } = make([{ status: 200, badJson: true }]);
     const r = await client.get('/rest/api/3/myself');

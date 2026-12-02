@@ -20,17 +20,21 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
   const report = (r: unknown) => log(`PROBE ${op}`, r);
 
   async function fieldIds() {
-    const r = await client.get<{ id: string; name: string; schema?: { custom?: string; type?: string } }[]>('/rest/api/3/field');
-    if (!r.ok) return { error: r.error };
+    const r =
+      await client.get<{ id: string; name: string; schema?: { custom?: string; type?: string } }[]>(
+        '/rest/api/3/field',
+      );
+    if (!r.ok)
+      return { error: r.error, sprintFieldId: undefined, teamIds: [] as string[], desc: '' };
     const sprint = r.data.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint');
-    const team = r.data.filter((f) => /team/i.test(f.name) || /team/i.test(f.schema?.custom ?? ''));
+    const team = r.data.filter(
+      (f) => f.schema?.type === 'team' || /atlassian-team|rm-teams/.test(f.schema?.custom ?? ''),
+    );
     return {
+      error: undefined,
       sprintFieldId: sprint?.id,
-      sprintFieldName: sprint?.name,
-      teamCandidates: team.map((f) => ({ id: f.id, name: f.name, custom: f.schema?.custom, type: f.schema?.type })),
-      epicLikes: r.data
-        .filter((f) => /epic|parent/i.test(f.name))
-        .map((f) => ({ id: f.id, name: f.name, custom: f.schema?.custom })),
+      teamIds: team.map((f) => f.id),
+      desc: team.map((f) => [f.id, f.name, f.schema?.custom, f.schema?.type].join('|')).join('; '),
     };
   }
 
@@ -39,44 +43,137 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
       case 'whoami':
         report(await client.get('/rest/api/3/myself'));
         break;
-      case 'projects':
-        report(await client.get(withQuery('/rest/api/3/project/search', { maxResults: 20 })));
+      case 'projects': {
+        const r = await client.get<{ values: Record<string, unknown>[]; total: number }>(
+          withQuery('/rest/api/3/project/search', { maxResults: 50 }),
+        );
+        report(
+          r.ok
+            ? {
+                total: r.data.total,
+                projects: r.data.values
+                  .map((p) => [p.key, p.projectTypeKey, p.style, p.simplified].join('|'))
+                  .join('; '),
+              }
+            : r,
+        );
         break;
-      case 'fields':
-        report(await fieldIds());
+      }
+      case 'boardsAll': {
+        const r = await client.get<{
+          values: { id: number; name: string; type: string; location?: { projectKey?: string } }[];
+        }>(withQuery('/rest/agile/1.0/board', { maxResults: 50 }));
+        report(
+          r.ok
+            ? r.data.values
+                .map((b) => [b.id, b.type, b.location?.projectKey, b.name].join('|'))
+                .join('; ')
+            : r,
+        );
         break;
-      case 'linktypes':
-        report(await client.get('/rest/api/3/issueLinkType'));
+      }
+      case 'serverinfo':
+        report(await client.get('/rest/api/3/serverInfo'));
         break;
+      case 'fields': {
+        const ids = await fieldIds();
+        report({ sprintFieldId: ids.sprintFieldId, teamFields: ids.desc, error: ids.error });
+        break;
+      }
+      case 'linktypes': {
+        const r = await client.get<{
+          issueLinkTypes: { id: string; name: string; inward: string; outward: string }[];
+        }>('/rest/api/3/issueLinkType');
+        report(
+          r.ok
+            ? r.data.issueLinkTypes
+                .map((t) => [t.id, t.name, `out:${t.outward}`, `in:${t.inward}`].join('|'))
+                .join('; ')
+            : r,
+        );
+        break;
+      }
       case 'issue': {
         const ids = await fieldIds();
-        const extra = [(ids as { sprintFieldId?: string }).sprintFieldId, ...((ids as { teamCandidates?: { id: string }[] }).teamCandidates ?? []).map((t) => t.id)].filter(Boolean) as string[];
-        const fields = ['summary', 'status', 'duedate', 'fixVersions', 'parent', 'issuelinks', 'assignee', 'project', 'updated', 'resolution', 'issuetype', ...extra];
-        report({ fieldsAsked: fields, result: await client.get(withQuery(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, { fields })) });
+        const extra = [
+          (ids as { sprintFieldId?: string }).sprintFieldId,
+          ...((ids as { teamCandidates?: { id: string }[] }).teamCandidates ?? []).map((t) => t.id),
+        ].filter(Boolean) as string[];
+        const fields = [
+          'summary',
+          'status',
+          'duedate',
+          'fixVersions',
+          'parent',
+          'issuelinks',
+          'assignee',
+          'project',
+          'updated',
+          'resolution',
+          'issuetype',
+          ...extra,
+        ];
+        report({
+          fieldsAsked: fields,
+          result: await client.get(
+            withQuery(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, { fields }),
+          ),
+        });
         break;
       }
       case 'agileIssue':
-        report(await client.get(withQuery(jiraPath`/rest/agile/1.0/issue/${one(q, 'key')}`, { fields: 'sprint,closedSprints,epic,status' })));
+        report(
+          await client.get(
+            withQuery(jiraPath`/rest/agile/1.0/issue/${one(q, 'key')}`, {
+              fields: 'sprint,closedSprints,epic,status',
+            }),
+          ),
+        );
         break;
       case 'boards':
-        report(await client.get(withQuery('/rest/agile/1.0/board', { projectKeyOrId: one(q, 'project') })));
+        report(
+          await client.get(
+            withQuery('/rest/agile/1.0/board', { projectKeyOrId: one(q, 'project') }),
+          ),
+        );
         break;
       case 'sprints':
-        report(await client.get(withQuery(jiraPath`/rest/agile/1.0/board/${one(q, 'board')}/sprint`, { state: 'active,future,closed', maxResults: 10 })));
+        report(
+          await client.get(
+            withQuery(jiraPath`/rest/agile/1.0/board/${one(q, 'board')}/sprint`, {
+              state: 'active,future,closed',
+              maxResults: 10,
+            }),
+          ),
+        );
         break;
       case 'search': {
         // First page of one item, then follow the token, to see the pagination envelope.
-        const body = { jql: one(q, 'jql') || 'order by created DESC', fields: ['summary', 'status'], maxResults: 1 };
-        const first = await client.post<Record<string, unknown>>('/rest/api/3/search/jql', body, { idempotent: true });
+        const body = {
+          jql: one(q, 'jql') || 'order by created DESC',
+          fields: ['summary', 'status'],
+          maxResults: 1,
+        };
+        const first = await client.post<Record<string, unknown>>('/rest/api/3/search/jql', body, {
+          idempotent: true,
+        });
         let second: unknown = 'no token';
         if (first.ok && typeof first.data.nextPageToken === 'string') {
-          second = await client.post('/rest/api/3/search/jql', { ...body, nextPageToken: first.data.nextPageToken }, { idempotent: true });
+          second = await client.post(
+            '/rest/api/3/search/jql',
+            { ...body, nextPageToken: first.data.nextPageToken },
+            { idempotent: true },
+          );
         }
         report({ first, second });
         break;
       }
       case 'searchOld':
-        report(await client.get(withQuery('/rest/api/3/search', { jql: 'order by created DESC', maxResults: 1 })));
+        report(
+          await client.get(
+            withQuery('/rest/api/3/search', { jql: 'order by created DESC', maxResults: 1 }),
+          ),
+        );
         break;
       case 'createissue':
         report(
@@ -90,18 +187,27 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
         );
         break;
       case 'setdue':
-        report(await client.put(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, { fields: { duedate: one(q, 'date') || null } }));
+        report(
+          await client.put(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, {
+            fields: { duedate: one(q, 'date') || null },
+          }),
+        );
         break;
       case 'comment':
-        report(await client.post(jiraPath`/rest/api/3/issue/${one(q, 'key')}/comment`, { body: adf(one(q, 'text') || 'spike comment (app)') }));
+        report(
+          await client.post(jiraPath`/rest/api/3/issue/${one(q, 'key')}/comment`, {
+            body: adf(one(q, 'text') || 'spike comment (app)'),
+          }),
+        );
         break;
       case 'link':
-        // `blocker` blocks `dependent` with the link type "Blocks": outward issue = blocker.
+        // Verified on a live site: in the POST body, `inwardIssue` is the SOURCE of the link ("source
+        // <outward text> destination"), so for "Blocks" the blocker goes in `inwardIssue`.
         report(
           await client.post('/rest/api/3/issueLink', {
             type: { name: one(q, 'type') || 'Blocks' },
-            outwardIssue: { key: one(q, 'blocker') },
-            inwardIssue: { key: one(q, 'dependent') },
+            inwardIssue: { key: one(q, 'blocker') },
+            outwardIssue: { key: one(q, 'dependent') },
           }),
         );
         break;
@@ -109,8 +215,104 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
         report(await client.delete(jiraPath`/rest/api/3/issueLink/${one(q, 'id')}`));
         break;
       case 'movesprint':
-        report(await client.post(jiraPath`/rest/agile/1.0/sprint/${one(q, 'sprint')}/issue`, { issues: [one(q, 'key')] }));
+        report(
+          await client.post(jiraPath`/rest/agile/1.0/sprint/${one(q, 'sprint')}/issue`, {
+            issues: [one(q, 'key')],
+          }),
+        );
         break;
+      case 'backlog':
+        report(await client.post('/rest/agile/1.0/backlog/issue', { issues: [one(q, 'key')] }));
+        break;
+      case 'unlinkFor': {
+        const r = await client.get<{ fields: { issuelinks: { id: string }[] } }>(
+          withQuery(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, { fields: 'issuelinks' }),
+        );
+        if (!r.ok) {
+          report(r);
+          break;
+        }
+        const results: unknown[] = [];
+        for (const l of r.data.fields.issuelinks)
+          results.push(await client.delete(jiraPath`/rest/api/3/issueLink/${l.id}`));
+        report({ deleted: results.length, results });
+        break;
+      }
+      case 'createversion':
+        report(
+          await client.post('/rest/api/3/version', {
+            project: one(q, 'project'),
+            name: one(q, 'name'),
+            releaseDate: one(q, 'date') || undefined,
+          }),
+        );
+        break;
+      case 'setfix':
+        report(
+          await client.put(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, {
+            fields: { fixVersions: one(q, 'version') ? [{ name: one(q, 'version') }] : [] },
+          }),
+        );
+        break;
+      case 'transition': {
+        const t = await client.get<{
+          transitions: { id: string; name: string; to?: { statusCategory?: { key: string } } }[];
+        }>(jiraPath`/rest/api/3/issue/${one(q, 'key')}/transitions`);
+        if (!t.ok) {
+          report(t);
+          break;
+        }
+        const wanted = t.data.transitions.find(
+          (x) => x.name.toLowerCase() === one(q, 'name').toLowerCase(),
+        );
+        report({
+          available: t.data.transitions
+            .map((x) => `${x.id}|${x.name}|${x.to?.statusCategory?.key}`)
+            .join('; '),
+          result: wanted
+            ? await client.post(
+                jiraPath`/rest/api/3/issue/${one(q, 'key')}/transitions`,
+                { transition: { id: wanted.id } },
+                { idempotent: false },
+              )
+            : 'no such transition',
+        });
+        break;
+      }
+      case 'myPermissions':
+        report(
+          await client.get(
+            withQuery('/rest/api/3/mypermissions', {
+              projectKey: one(q, 'project'),
+              permissions:
+                'BROWSE_PROJECTS,CREATE_ISSUES,ADD_COMMENTS,EDIT_ISSUES,LINK_ISSUES,SCHEDULE_ISSUES,ASSIGNABLE_USER',
+            }),
+          ),
+        );
+        break;
+      case 'setsummary':
+        report(
+          await client.put(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, {
+            fields: { summary: one(q, 'text') || 'spike summary' },
+          }),
+        );
+        break;
+      case 'ttlset':
+        await kvs.set(
+          'spike:ttl-probe',
+          { setAt: Date.now() },
+          { ttl: { value: 5, unit: 'SECONDS' } },
+        );
+        report({ set: true, at: Date.now() });
+        break;
+      case 'ttlread': {
+        const v = await kvs.get<{ setAt: number }>('spike:ttl-probe');
+        report({
+          value: v ?? 'gone',
+          ageSeconds: v ? Math.round((Date.now() - v.setAt) / 1000) : undefined,
+        });
+        break;
+      }
       case 'kvs':
         report(await kvsProbe());
         break;
@@ -148,7 +350,11 @@ async function kvsProbe() {
     out.failIfExistsError = await describeError(e);
   }
   try {
-    out.failIfExistsNewKey = await kvs.set(`${base}:new`, { v: 1 }, { keyPolicy: 'FAIL_IF_EXISTS' });
+    out.failIfExistsNewKey = await kvs.set(
+      `${base}:new`,
+      { v: 1 },
+      { keyPolicy: 'FAIL_IF_EXISTS' },
+    );
   } catch (e) {
     out.failIfExistsNewKeyError = await describeError(e);
   }

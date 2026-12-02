@@ -133,8 +133,12 @@ export function createJiraClient(options: JiraClientOptions): JiraClient {
           if (call.ignoreBody || res.status === 204) {
             return { ok: true, status: res.status, data: undefined as T };
           }
+          // Jira answers some successful writes (for example POST /issueLink, 201) with an empty
+          // body, so read text first and only parse when there is something to parse.
           try {
-            return { ok: true, status: res.status, data: (await res.json()) as T };
+            const text = await res.text();
+            const data = text.trim() === '' ? undefined : (JSON.parse(text) as T);
+            return { ok: true, status: res.status, data: data as T };
           } catch {
             return fail('invalid-response', attempt, { status: res.status });
           }

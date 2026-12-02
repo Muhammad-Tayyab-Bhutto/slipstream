@@ -19,6 +19,12 @@ modules:
         - avi:jira:deleted:issuelink
       filter:
         ignoreSelf: true
+    - key: spike-events-expr
+      function: spikeEventExpr
+      events:
+        - avi:jira:updated:issue
+      filter:
+        expression: event.changelog.items.some(i => i.fieldId == 'duedate' || i.fieldId == 'status' || i.fieldId == 'customfield_10020' || i.fieldId == 'fixVersions')
   webtrigger:
     - key: spike-probe
       function: spikeProbe
@@ -41,6 +47,8 @@ modules:
       handler: index.spikeEvent
     - key: spikeEventIgnoreSelf
       handler: index.spikeEventIgnoreSelf
+    - key: spikeEventExpr
+      handler: index.spikeEventExpr
     - key: spikeProbe
       handler: index.spikeProbe
     - key: spikeResolver
@@ -54,6 +62,14 @@ permissions:
     - read:jira-work
     - write:jira-work
     - read:jira-user
+    - read:board-scope:jira-software
+    - read:sprint:jira-software
+    - write:sprint:jira-software
+    - read:issue-details:jira
+    - read:epic:jira-software
+    - read:project:jira
+    - manage:jira-project
+    - read:board-scope.admin:jira-software
     - read:graph:user:atlassian
     - read:graph:team:atlassian
     - read:graph:issue:jira

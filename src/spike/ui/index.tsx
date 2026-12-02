@@ -21,9 +21,18 @@ function App() {
   return (
     <Stack space="space.150">
       <Heading size="medium">Slipstream spike (temporary)</Heading>
-      <Textfield placeholder="Issue key (blocker for link)" onChange={(e) => setKey(e.target.value)} />
-      <Textfield placeholder="Value: date, sprint id or comment text" onChange={(e) => setValue(e.target.value)} />
-      <Textfield placeholder="Other issue key (dependent for link)" onChange={(e) => setOther(e.target.value)} />
+      <Textfield
+        placeholder="Issue key (blocker for link)"
+        onChange={(e) => setKey(e.target.value)}
+      />
+      <Textfield
+        placeholder="Value: date, sprint id or comment text"
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <Textfield
+        placeholder="Other issue key (dependent for link)"
+        onChange={(e) => setOther(e.target.value)}
+      />
       <Inline space="space.100" shouldWrap>
         <Button onClick={() => run('userSetDue')}>Set due date (as me)</Button>
         <Button onClick={() => run('userComment')}>Comment (as me)</Button>

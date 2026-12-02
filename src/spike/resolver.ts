@@ -17,19 +17,25 @@ const user = () => createJiraClient({ request: forgeRequester('user'), maxAttemp
 type P = { key?: string; value?: string; other?: string };
 
 resolver.define('userSetDue', async ({ payload }: { payload: P }) => {
-  const r = await user().put(jiraPath`/rest/api/3/issue/${payload.key ?? ''}`, { fields: { duedate: payload.value || null } });
+  const r = await user().put(jiraPath`/rest/api/3/issue/${payload.key ?? ''}`, {
+    fields: { duedate: payload.value || null },
+  });
   log('USER setdue', r);
   return sample(r);
 });
 
 resolver.define('userComment', async ({ payload }: { payload: P }) => {
-  const r = await user().post(jiraPath`/rest/api/3/issue/${payload.key ?? ''}/comment`, { body: adf(payload.value || 'spike comment (user)') });
+  const r = await user().post(jiraPath`/rest/api/3/issue/${payload.key ?? ''}/comment`, {
+    body: adf(payload.value || 'spike comment (user)'),
+  });
   log('USER comment', r);
   return sample(r);
 });
 
 resolver.define('userMoveSprint', async ({ payload }: { payload: P }) => {
-  const r = await user().post(jiraPath`/rest/agile/1.0/sprint/${payload.value ?? ''}/issue`, { issues: [payload.key] });
+  const r = await user().post(jiraPath`/rest/agile/1.0/sprint/${payload.value ?? ''}/issue`, {
+    issues: [payload.key],
+  });
   log('USER movesprint', r);
   return sample(r);
 });
@@ -37,8 +43,9 @@ resolver.define('userMoveSprint', async ({ payload }: { payload: P }) => {
 resolver.define('userLink', async ({ payload }: { payload: P }) => {
   const r = await user().post('/rest/api/3/issueLink', {
     type: { name: 'Blocks' },
-    outwardIssue: { key: payload.key },
-    inwardIssue: { key: payload.other },
+    // `inwardIssue` is the source of the link: for "Blocks" it is the blocker.
+    inwardIssue: { key: payload.key },
+    outwardIssue: { key: payload.other },
   });
   log('USER link', r);
   return sample(r);
