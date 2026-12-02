@@ -1,0 +1,81 @@
+export type StatusCategory = 'new' | 'indeterminate' | 'done';
+export type EtaSource = 'dueDate' | 'sprint' | 'fixVersion' | 'epic' | 'unknown';
+export type Severity = 'none' | 'watch' | 'high' | 'critical';
+
+export interface SprintFacts {
+  id: number;
+  state: 'future' | 'active' | 'closed';
+  /** `YYYY-MM-DD` or an ISO datetime; the calendar date as written is used. */
+  endDate?: string;
+}
+
+export interface VersionFacts {
+  id: string;
+  name: string;
+  releaseDate?: string;
+}
+
+export interface IssueFacts {
+  id: string;
+  key: string;
+  project: string;
+  statusCategory: StatusCategory;
+  dueDate?: string;
+  sprints: SprintFacts[];
+  fixVersions: VersionFacts[];
+  /** Parent epic (one level is supplied by the caller; the resolver follows it at most twice). */
+  parent?: IssueFacts;
+  /** ISO datetime of the last update. */
+  updatedAt: string;
+}
+
+export interface Eta {
+  date?: string;
+  source: EtaSource;
+  /** Key of the epic that supplied the date, when source is `epic`. */
+  fromKey?: string;
+}
+
+/** A dependency: `blockerId` blocks `dependentId`. */
+export interface Edge {
+  blockerId: string;
+  dependentId: string;
+}
+
+export interface Config {
+  /** Margin (days) below which a still-safe dependency is flagged `watch`. Default 3. */
+  watchMarginDays: number;
+  /** Days without updates after which an unresolved blocker is stale. Default 10. */
+  staleDays: number;
+}
+
+export const DEFAULT_CONFIG: Config = { watchMarginDays: 3, staleDays: 10 };
+
+export interface TeamRef {
+  id?: string;
+  name: string;
+}
+
+/** What the engine remembers about an issue between events. */
+export interface Snapshot {
+  issueId: string;
+  key: string;
+  eta?: string;
+  etaSource: EtaSource;
+  statusCategory: StatusCategory;
+  dueDate?: string;
+  sprintIds: number[];
+  versionIds: string[];
+}
+
+export type SlipKind = 'later' | 'punt' | 'regress';
+export type SlipField = 'status' | 'sprint' | 'fixVersions' | 'dueDate';
+
+export interface SlipEvent {
+  issueId: string;
+  key: string;
+  kind: SlipKind;
+  fromEta?: string;
+  toEta?: string;
+  fields: SlipField[];
+}
