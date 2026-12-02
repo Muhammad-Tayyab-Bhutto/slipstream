@@ -10,7 +10,6 @@
     "exactOptionalPropertyTypes": false,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
     "types": ["node"]

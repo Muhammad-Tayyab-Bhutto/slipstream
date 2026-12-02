@@ -1,0 +1,203 @@
+import { kvs } from '@forge/kvs';
+import { createJiraClient } from '../jira/client';
+import { forgeRequester } from '../jira/forge';
+import { jiraPath, withQuery } from '../jira/path';
+import { log } from './log';
+
+type Query = Record<string, string[]>;
+const one = (q: Query, k: string): string => q[k]?.[0] ?? '';
+
+const adf = (text: string) => ({
+  type: 'doc',
+  version: 1,
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
+export async function spikeProbe(req: { queryParameters: Query }): Promise<{ outputKey: string }> {
+  const q = req.queryParameters ?? {};
+  const op = one(q, 'op');
+  const client = createJiraClient({ request: forgeRequester('app'), maxAttempts: 2 });
+  const report = (r: unknown) => log(`PROBE ${op}`, r);
+
+  async function fieldIds() {
+    const r = await client.get<{ id: string; name: string; schema?: { custom?: string; type?: string } }[]>('/rest/api/3/field');
+    if (!r.ok) return { error: r.error };
+    const sprint = r.data.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint');
+    const team = r.data.filter((f) => /team/i.test(f.name) || /team/i.test(f.schema?.custom ?? ''));
+    return {
+      sprintFieldId: sprint?.id,
+      sprintFieldName: sprint?.name,
+      teamCandidates: team.map((f) => ({ id: f.id, name: f.name, custom: f.schema?.custom, type: f.schema?.type })),
+      epicLikes: r.data
+        .filter((f) => /epic|parent/i.test(f.name))
+        .map((f) => ({ id: f.id, name: f.name, custom: f.schema?.custom })),
+    };
+  }
+
+  try {
+    switch (op) {
+      case 'whoami':
+        report(await client.get('/rest/api/3/myself'));
+        break;
+      case 'projects':
+        report(await client.get(withQuery('/rest/api/3/project/search', { maxResults: 20 })));
+        break;
+      case 'fields':
+        report(await fieldIds());
+        break;
+      case 'linktypes':
+        report(await client.get('/rest/api/3/issueLinkType'));
+        break;
+      case 'issue': {
+        const ids = await fieldIds();
+        const extra = [(ids as { sprintFieldId?: string }).sprintFieldId, ...((ids as { teamCandidates?: { id: string }[] }).teamCandidates ?? []).map((t) => t.id)].filter(Boolean) as string[];
+        const fields = ['summary', 'status', 'duedate', 'fixVersions', 'parent', 'issuelinks', 'assignee', 'project', 'updated', 'resolution', 'issuetype', ...extra];
+        report({ fieldsAsked: fields, result: await client.get(withQuery(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, { fields })) });
+        break;
+      }
+      case 'agileIssue':
+        report(await client.get(withQuery(jiraPath`/rest/agile/1.0/issue/${one(q, 'key')}`, { fields: 'sprint,closedSprints,epic,status' })));
+        break;
+      case 'boards':
+        report(await client.get(withQuery('/rest/agile/1.0/board', { projectKeyOrId: one(q, 'project') })));
+        break;
+      case 'sprints':
+        report(await client.get(withQuery(jiraPath`/rest/agile/1.0/board/${one(q, 'board')}/sprint`, { state: 'active,future,closed', maxResults: 10 })));
+        break;
+      case 'search': {
+        // First page of one item, then follow the token, to see the pagination envelope.
+        const body = { jql: one(q, 'jql') || 'order by created DESC', fields: ['summary', 'status'], maxResults: 1 };
+        const first = await client.post<Record<string, unknown>>('/rest/api/3/search/jql', body, { idempotent: true });
+        let second: unknown = 'no token';
+        if (first.ok && typeof first.data.nextPageToken === 'string') {
+          second = await client.post('/rest/api/3/search/jql', { ...body, nextPageToken: first.data.nextPageToken }, { idempotent: true });
+        }
+        report({ first, second });
+        break;
+      }
+      case 'searchOld':
+        report(await client.get(withQuery('/rest/api/3/search', { jql: 'order by created DESC', maxResults: 1 })));
+        break;
+      case 'createissue':
+        report(
+          await client.post('/rest/api/3/issue', {
+            fields: {
+              project: { key: one(q, 'project') },
+              issuetype: { name: one(q, 'type') || 'Task' },
+              summary: one(q, 'summary') || 'Slipstream spike issue',
+            },
+          }),
+        );
+        break;
+      case 'setdue':
+        report(await client.put(jiraPath`/rest/api/3/issue/${one(q, 'key')}`, { fields: { duedate: one(q, 'date') || null } }));
+        break;
+      case 'comment':
+        report(await client.post(jiraPath`/rest/api/3/issue/${one(q, 'key')}/comment`, { body: adf(one(q, 'text') || 'spike comment (app)') }));
+        break;
+      case 'link':
+        // `blocker` blocks `dependent` with the link type "Blocks": outward issue = blocker.
+        report(
+          await client.post('/rest/api/3/issueLink', {
+            type: { name: one(q, 'type') || 'Blocks' },
+            outwardIssue: { key: one(q, 'blocker') },
+            inwardIssue: { key: one(q, 'dependent') },
+          }),
+        );
+        break;
+      case 'unlink':
+        report(await client.delete(jiraPath`/rest/api/3/issueLink/${one(q, 'id')}`));
+        break;
+      case 'movesprint':
+        report(await client.post(jiraPath`/rest/agile/1.0/sprint/${one(q, 'sprint')}/issue`, { issues: [one(q, 'key')] }));
+        break;
+      case 'kvs':
+        report(await kvsProbe());
+        break;
+      default:
+        report({ error: 'unknown op', op });
+    }
+  } catch (e) {
+    report({ threw: String(e).slice(0, 300) });
+  }
+  return { outputKey: 'ok' };
+}
+
+async function describeError(e: unknown) {
+  const err = e as Record<string, unknown>;
+  return {
+    name: (e as Error)?.name,
+    ctor: (e as object)?.constructor?.name,
+    code: err.code,
+    message: String((e as Error)?.message).slice(0, 300),
+    keys: Object.keys(err),
+    responseDetails: err.responseDetails,
+    context: err.context,
+  };
+}
+
+/** Facts the real @forge/kvs adapter depends on. */
+async function kvsProbe() {
+  const out: Record<string, unknown> = {};
+  const base = `spike:${Date.now()}`;
+
+  await kvs.set(`${base}:a`, { v: 1 });
+  try {
+    out.failIfExistsReturn = await kvs.set(`${base}:a`, { v: 2 }, { keyPolicy: 'FAIL_IF_EXISTS' });
+  } catch (e) {
+    out.failIfExistsError = await describeError(e);
+  }
+  try {
+    out.failIfExistsNewKey = await kvs.set(`${base}:new`, { v: 1 }, { keyPolicy: 'FAIL_IF_EXISTS' });
+  } catch (e) {
+    out.failIfExistsNewKeyError = await describeError(e);
+  }
+  out.valueAfter = await kvs.get(`${base}:a`);
+
+  await kvs.set(`${base}:ttl`, { v: 1 }, { ttl: { value: 3, unit: 'SECONDS' } });
+  out.ttlImmediate = await kvs.get(`${base}:ttl`);
+  await new Promise((r) => setTimeout(r, 6000));
+  out.ttlAfter6s = await kvs.get(`${base}:ttl`);
+
+  out.getMissing = (await kvs.get(`${base}:missing`)) ?? 'undefined';
+  try {
+    await kvs.delete(`${base}:missing`);
+    out.deleteMissing = 'ok';
+  } catch (e) {
+    out.deleteMissingError = await describeError(e);
+  }
+
+  try {
+    await kvs.set('bad key/with slash', { v: 1 });
+    out.badKey = 'accepted';
+  } catch (e) {
+    out.badKeyError = await describeError(e);
+  }
+  try {
+    await kvs.set(`${base}:big`, { s: 'x'.repeat(250 * 1024) });
+    out.bigValue = 'accepted';
+  } catch (e) {
+    out.bigValueError = await describeError(e);
+  }
+
+  try {
+    const items = Array.from({ length: 26 }, (_, i) => ({ key: `${base}:b${i}`, value: { i } }));
+    out.batch26 = await kvs.batchSet(items);
+  } catch (e) {
+    out.batch26Error = await describeError(e);
+  }
+  try {
+    out.batchGet = await kvs.batchGet([{ key: `${base}:b1` }, { key: `${base}:nope` }]);
+  } catch (e) {
+    out.batchGetError = await describeError(e);
+  }
+  try {
+    out.batchDelete = await kvs.batchDelete([{ key: `${base}:b1` }, { key: `${base}:nope` }]);
+  } catch (e) {
+    out.batchDeleteError = await describeError(e);
+  }
+
+  for (let i = 0; i < 26; i++) await kvs.delete(`${base}:b${i}`).catch(() => undefined);
+  await kvs.delete(`${base}:a`).catch(() => undefined);
+  return out;
+}

@@ -1,0 +1,65 @@
+# SPIKE manifest (D1.2 / D1.3). Replaced by the real manifest once findings are recorded.
+modules:
+  trigger:
+    - key: spike-events
+      function: spikeEvent
+      events:
+        - avi:jira:updated:issue
+        - avi:jira:created:issue
+        - avi:jira:deleted:issue
+        - avi:jira:commented:issue
+        - avi:jira:created:issuelink
+        - avi:jira:deleted:issuelink
+    - key: spike-events-ignoreself
+      function: spikeEventIgnoreSelf
+      events:
+        - avi:jira:updated:issue
+        - avi:jira:commented:issue
+        - avi:jira:created:issuelink
+        - avi:jira:deleted:issuelink
+      filter:
+        ignoreSelf: true
+  webtrigger:
+    - key: spike-probe
+      function: spikeProbe
+      response:
+        type: static
+        outputs:
+          - key: ok
+            statusCode: 200
+            contentType: text/plain
+            body: ok
+  jira:globalPage:
+    - key: spike-page
+      title: Slipstream spike
+      resource: spike-ui
+      render: native
+      resolver:
+        function: spikeResolver
+  function:
+    - key: spikeEvent
+      handler: index.spikeEvent
+    - key: spikeEventIgnoreSelf
+      handler: index.spikeEventIgnoreSelf
+    - key: spikeProbe
+      handler: index.spikeProbe
+    - key: spikeResolver
+      handler: index.spikeResolver
+resources:
+  - key: spike-ui
+    path: src/spike/ui/index.tsx
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:issue:jira
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 512
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/71a9e2f8-ba82-4617-b060-d89f13a17156
