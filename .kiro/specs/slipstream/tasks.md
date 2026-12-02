@@ -1,0 +1,71 @@
+# Slipstream: tasks
+
+Deadline: 22 Dec 2026, 12:00 PT. Day 1 is the day you approve this spec. Tick a box in the same commit that finishes the task. `[T]` = has unit tests. `[D]` = must read docs first and log them in `docs/VERIFIED.md`. `[U]` = needs you.
+
+## Day 0: gate (before code)
+- [ ] [U] Approve the spec and answer the 9 open decisions in design.md section 11.
+- [ ] [U] `forge login`, `forge register` (gives `app.id`), Jira Cloud dev site with Jira Software, and you added as app contributor.
+
+## Days 1-2: scaffold, trigger, link loading, ETA and slip engine
+- [ ] D1.1 [D] Scaffold repo: `git init`, TypeScript strict, Vitest, ESLint/Prettier, `npm test`, `npm run typecheck`, pinned Forge packages (design finding 16), `.gitignore`, CHANGELOG.md (entry dated after 27 Oct 2026).
+- [ ] D1.2 [D] T0 spike on the dev site: deploy a minimal manifest with the trigger, log one real `avi:jira:updated:issue` payload for sprint, due date, fixVersion, status and link changes (record exact changelog `field` names). Check `ignoreSelf` with `asUser` writes, whether our comments emit update events, and the `expression` filter syntax. Write `docs/VERIFIED.md`.
+- [ ] D1.3 [D] T0 Jira REST check: issue fetch fields (sprint objects with `endDate`, `fixVersions.releaseDate`, `parent`, `issuelinks`), `POST /rest/api/3/search/jql` pagination, field discovery (`Sprint`, Team field), granular scope names. Finalize `permissions.scopes`.
+- [ ] D1.4 [T] `engine/types.ts` and `engine/eta.ts`: due date, sprint (active then earliest future, ignore closed), fixVersion earliest, epic, unknown. Cases: all sources, ties, missing dates, closed sprints, epic without dates, parent loop guard.
+- [ ] D1.5 [T] `engine/slip.ts`: `later`, `punt`, `regress`, no-change, unknown→known, known→unknown.
+- [ ] D1.6 [T] `engine/severity.ts`: critical, high, watch (margin, unknown blocker ETA), none, boundaries (margin = N−1, N, 0, negative), dependent without ETA, done issues, configurable N.
+- [ ] D1.7 [T] `engine/chain.ts`: depth 3 limit, cycles (A→B→A, A→B→C→A, self-link), diamonds, projected ETA, team aggregation, unknown propagation. `engine/dedupe.ts`: key stability.
+- [ ] D1.8 `jira/` client: `requestJira` wrapper with retry/backoff/jitter, `Retry-After`, pagination helper, permission errors mapped to typed results. [T] with a fake fetch.
+- [ ] D1.9 `jira/map.ts`: REST issue JSON → `IssueFacts`, including link direction by configured `blockerSide`. [T] using captured payloads from D1.3.
+- [ ] D1.10 `triggers/onJiraEvent.ts`: field filter, debounce token, queue push. [T] filter logic as a pure function.
+- [ ] D1.11 Commit and tag `m1`.
+
+## Days 3-4: TeamResolver, storage, alerts (F2, F4)
+- [ ] D3.1 [D] Read storage query docs. Finalize entity schema from design section 4 (entities and indexes cannot be deleted after deploy). Deploy to development and wait for index status ACTIVE.
+- [ ] D3.2 `storage/` repositories (edges, snapshots, slips, alerts, settings, caches) with batch writes ≤ 25 ops, typed, and an in-memory fake for tests. [T] contract tests run against the fake.
+- [ ] D3.3 [D] `teams/TeamResolver` interface, `JiraFallbackResolver` (Team field → project label → project key), `CompositeTeamResolver` with cache. [T] fallback order, no-team different-project rule, cache hit/miss/expiry.
+- [ ] D3.4 [D] `TwgTeamResolver` with curated queries. T0: GraphQL introspection of `AtlassianTeam` for lead fields, ARI formats (user, team, issue), check Team field ID vs TWG team ID. [T] with a fake `requestTeamworkGraph`: ok, empty, GraphQL errors, thrown error, partial, `QUERY_NOT_FOUND`.
+- [ ] D3.5 [D] TWG probe service (`echo`, then `atlassianUserInTeams` for the current user) producing `connected | empty-or-no-scope | no-user-context | error`; store in `twg:status`.
+- [ ] D3.6 `triggers/analyzeConsumer.ts`: load, facts, ETA, slip, edges, chain, persist. Idempotent upserts. [T] orchestration with fakes (duplicate event, rapid edits, restricted issue, deleted link).
+- [ ] D3.7 [D] `alerts/` policy (pure, [T]): severity filter, accepted risk, quiet period, dedupe. Comment composer (ADF with mention; T0 confirm node format) [T] snapshot of output. Check docs once more for any better Forge notification mechanism than an @mention comment; record the result.
+- [ ] D3.8 `hourlyFlush` digest sender. [T]
+- [ ] D3.9 `dailyRecompute` with batching, cursor, stale detection, pruning. [T] cursor resume without double processing.
+- [ ] D3.10 End-to-end on the dev site by hand: change a sprint, see the edge, slip and comment. Commit and tag `m2`.
+
+## Days 5-7: issue panel, dashboard, settings, demo seed (F3, F5, F6)
+- [ ] D5.1 [D] Check UI Kit component docs (DynamicTable, Lozenge, Tabs, Select, Modal, Expand/collapse, Pagination, charts, Form). Fix the component list in `docs/VERIFIED.md`.
+- [ ] D5.2 `resolvers/` service layer shared by UI and Rovo: `getIssueRisk`, `listAtRisk`, `getChain`, `notifyOwner`, `acceptRisk`, `explainRisk` (deterministic). [T]
+- [ ] D5.3 Issue panel UI: three sections, loading/empty/error, restricted rows, team indicator, actions with feedback. Manual a11y check.
+- [ ] D5.4 "Explain risk" deterministic text builder [T] plus `rovo.isEnabled()` / `rovo.open()` button.
+- [ ] D5.5 Dashboard: counters, filters, sort, server-side pagination, Team view, 14-day timeline, empty/error states.
+- [ ] D5.6 Settings: all fields with validation, TWG and Rovo status, project team labels, save/load. [T] validation functions.
+- [ ] D5.7 [D] Demo fixture `tests/fixtures/demo.ts` and golden test: baseline all `none`; after slip PAY-1 critical, PAY-3 high, MOB-2 and MOB-1 watch.
+- [ ] D5.8 [D] Demo seed (`demo/`): preflight (key collision, Jira Software present), projects, boards, sprints, release 4.2, epics, stories, 8 links, project property marker, state record. Idempotent.
+- [ ] D5.9 "Simulate slip" and "Reset demo data" (confirmation modal; deletes only recorded IDs with marker).
+- [ ] D5.10 Decide seed scopes (design decision 8). Commit and tag `m3`.
+
+## Days 8-9: Rovo agent and actions (F7)
+- [ ] D8.1 [D] Re-read `rovo:agent` and `rovo:action` pages. Add three actions with input validation returning `{ok:false}` on bad input. [T]
+- [ ] D8.2 Agent prompt file (scope, refusal of unrelated topics, output format with severity emoji and text, use only action output, draft-message template). Conversation starters.
+- [ ] D8.3 T0: user identity in action context (`context.principal`), TWG inside actions (known failure reports); degrade to fallback. Test in Rovo chat on the dev site with the three example questions.
+- [ ] D8.4 Day 9 checkpoint: F1 to F8 (except F8) tested on a clean dev site. If not, F9 is cancelled.
+
+## Day 10: MCP (F8)
+- [ ] D10.1 [D] Re-read `rovo:mcp` page and the hello-world MCP tutorial. Add `rovo:mcp` and `app.rovo` (tag ≤ 8, description ≤ 100, keywords ≤ 50 chars total). `forge lint`.
+- [ ] D10.2 Enable exposure as admin, connect an MCP client, call the three tools. Write exact steps in README.
+- [ ] D10.3 Commit and tag `m4`.
+
+## Days 11-12: fresh-site install, fixes, docs
+- [ ] D11.1 Create a new Jira Cloud dev site. Install from the installation link (`forge install` sharing link per current docs). Walk `docs/TESTING.md` end to end. File and fix defects.
+- [ ] D11.2 Verify with a non-admin user and a user without access to some projects.
+- [ ] D11.3 Performance and limits check: 2,000-issue daily run, 25-link panel, log line and egress budgets.
+- [ ] D11.4 README (what it does, screenshots, install link, post-install setup for TWG scopes, MCP and Rovo, demo walkthrough, bonus mapping, deterministic-first and Rovo-credit principle). `docs/ARCHITECTURE.md` with the Mermaid diagram and limits table. `docs/TWG_SETUP.md`. `docs/TESTING.md`. CHANGELOG.
+- [ ] D11.5 Screenshots for README and Devpost.
+
+## Days 13-14: buffer, optional F9, freeze
+- [ ] D13.1 Fix list from fresh-site re-test.
+- [ ] D13.2 [optional, only if day-9 checkpoint passed] F9 linked docs check: remote links first, then TWG (`read:graph:page:confluence`), literal match of old date and version string, show in panel and dashboard. [T] matcher.
+- [ ] D13.3 Freeze: `forge deploy -e production`, run the install link on a clean site once more, tag `v1.0.0`. Video recorded separately.
+- [ ] D13.4 Submit on Devpost before 22 Dec 2026, 12:00 PT. Aim for 20 Dec.
+
+## Definition of done (every task)
+Tests green, `npm run typecheck` and lint clean, no secrets, no PII in logs, graceful fallback verified, docs and this file updated, small commit.
