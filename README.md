@@ -12,7 +12,11 @@ An Atlassian Forge app built for Codegeist 2026. Status: in development (see `.k
 
 ## Alert cooldown
 
-Each blocked issue has a cooldown (default 15 minutes, set in Settings). While it runs, Slipstream does not post another comment on that issue. It records each suppressed change in Forge storage instead. The next alert posted on that issue after the cooldown includes a short "Also changed since last alert" list (up to 5 lines, then "and N more"). If nothing else changes, the daily recompute posts the pending alert, so a suppressed change waits at most one day. There is no digest job. The demo actions skip the cooldown but never the duplicate check.
+Each blocked issue has a cooldown (default 15 minutes, set in Settings). While it runs, Slipstream does not post another comment on that issue. It records each suppressed change in Forge storage and schedules one delayed event for when the cooldown ends. Forge allows delaying an event by at most 15 minutes, so a longer cooldown re-schedules itself in steps. When the event fires, Slipstream re-reads the current state and, if the dependency is still at risk, posts one alert that includes a short "Also changed since last alert" list (up to 5 lines, then "and N more"). If the risk has gone, nothing is posted. The daily recompute is only a safety net for a lost event. There is no digest job. The demo actions skip the cooldown but never the duplicate check.
+
+## Risk levels
+
+Critical, High and Watch are risk levels and can alert. "No ETA" is a separate grey state: it means the blocker has no date (no due date, sprint, or version), so Slipstream cannot judge the risk. It never alerts and has its own counter. The panel names the issue to fix.
 
 ## Development
 
