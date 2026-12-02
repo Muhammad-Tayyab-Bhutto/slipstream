@@ -1,7 +1,12 @@
 import { compareDates, daysBetween, toDateOnly } from './dates';
 import type { Config, IssueFacts, Severity } from './types';
 
-const RANK: Record<Severity, number> = { none: 0, watch: 1, high: 2, critical: 3 };
+const RANK: Record<Severity, number> = { none: 0, 'no-eta': 1, watch: 2, high: 3, critical: 4 };
+
+/** Severities that count as real risk and may alert. `no-eta` and `none` never do. */
+export const AT_RISK_SEVERITIES = ['watch', 'high', 'critical'] as const;
+export type AtRiskSeverity = (typeof AT_RISK_SEVERITIES)[number];
+export const isAtRisk = (s: Severity): s is AtRiskSeverity => RANK[s] >= RANK.watch;
 
 export const severityRank = (s: Severity): number => RANK[s];
 export const compareSeverity = (a: Severity, b: Severity): number => RANK[a] - RANK[b];
@@ -37,7 +42,8 @@ export interface EdgeInput {
  * Severity of one dependency edge.
  * critical: blocker ETA after the dependent's release date.
  * high:     blocker ETA after the dependent's ETA.
- * watch:    blocker ETA unknown while the dependent has one, or margin under the threshold.
+ * watch:    margin under the threshold.
+ * no-eta:   blocker ETA unknown while the dependent has one (not a risk level, never alerts).
  */
 export function evaluateEdgeInput(input: EdgeInput, config: Config): EdgeEvaluation {
   if (input.blockerDone || input.dependentDone) return { severity: 'none', reason: 'resolved' };
@@ -52,7 +58,7 @@ export function evaluateEdgeInput(input: EdgeInput, config: Config): EdgeEvaluat
   }
   if (!blockerEta) {
     return dependentEta
-      ? { severity: 'watch', reason: 'blocker-eta-unknown' }
+      ? { severity: 'no-eta', reason: 'blocker-eta-unknown' }
       : { severity: 'none', reason: 'no-dependent-eta' };
   }
   if (!dependentEta) return { severity: 'none', reason: 'no-dependent-eta' };

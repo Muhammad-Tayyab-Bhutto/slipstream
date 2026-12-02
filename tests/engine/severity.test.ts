@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AT_RISK_SEVERITIES,
   DEFAULT_CONFIG,
   alertKey,
   compareSeverity,
   evaluateEdgeInput,
+  isAtRisk,
   isCrossTeam,
   isStale,
   maxSeverity,
@@ -67,11 +69,21 @@ describe('evaluateEdgeInput', () => {
     );
   });
 
-  it('is watch when the blocker ETA is unknown but the dependent has one', () => {
+  it('is no-eta (not watch) when the blocker ETA is unknown but the dependent has one', () => {
     expect(ev({ dependentEta: '2026-12-20' })).toMatchObject({
-      severity: 'watch',
+      severity: 'no-eta',
       reason: 'blocker-eta-unknown',
     });
+  });
+
+  it('is no-eta when the blocker ETA is malformed', () => {
+    expect(ev({ blockerEta: 'later', dependentEta: '2026-12-20' }).severity).toBe('no-eta');
+  });
+
+  it('still reports critical when only the blocker is dated and the release passed', () => {
+    expect(ev({ blockerEta: '2027-02-01', dependentRelease: '2027-01-10' }).severity).toBe(
+      'critical',
+    );
   });
 
   it('is none when nothing can be compared', () => {
@@ -90,17 +102,25 @@ describe('evaluateEdgeInput', () => {
       ev({ dependentDone: true, blockerEta: '2030-01-01', dependentEta: '2026-12-20' }).severity,
     ).toBe('none');
   });
-
-  it('ignores malformed dates instead of throwing', () => {
-    expect(ev({ blockerEta: 'later', dependentEta: '2026-12-20' }).severity).toBe('watch');
-  });
 });
 
 describe('severity helpers', () => {
   it('orders severities', () => {
     expect(compareSeverity('critical', 'high')).toBeGreaterThan(0);
+    expect(compareSeverity('no-eta', 'none')).toBeGreaterThan(0);
+    expect(compareSeverity('watch', 'no-eta')).toBeGreaterThan(0);
+    expect(maxSeverity('no-eta', 'watch')).toBe('watch');
     expect(maxSeverity('watch', 'high')).toBe('high');
     expect(maxSeverity('none', 'none')).toBe('none');
+  });
+});
+
+describe('isAtRisk and alerting', () => {
+  it('counts only watch, high and critical as risk', () => {
+    expect(AT_RISK_SEVERITIES).toEqual(['watch', 'high', 'critical']);
+    expect(isAtRisk('critical') && isAtRisk('high') && isAtRisk('watch')).toBe(true);
+    expect(isAtRisk('no-eta')).toBe(false);
+    expect(isAtRisk('none')).toBe(false);
   });
 });
 

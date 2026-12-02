@@ -155,13 +155,17 @@ describe('walkImpactChain', () => {
     expect(r.nodes[0]?.severity).toBe('none');
   });
 
-  it('propagates an unknown ETA downstream as watch', () => {
+  it('propagates an unknown ETA downstream as no-eta and names the issue to fix', () => {
     const g = buildGraph(
       [e('A', 'B'), e('B', 'C')],
       [named('A'), named('B', '2026-12-18'), named('C', '2026-12-20')],
     );
     const r = walkImpactChain(g, 'A', cfg);
-    expect(r.nodes.map((n) => n.severity)).toEqual(['watch', 'watch']);
+    expect(r.nodes.map((n) => n.severity)).toEqual(['no-eta', 'no-eta']);
+    expect(r.nodes.map((n) => n.missingEtaKey)).toEqual(['A', 'A']);
+    expect(r.affected).toEqual([]);
+    expect(r.noEta.map((n) => n.key)).toEqual(['B', 'C']);
+    expect(r.affectedTeams).toEqual([]);
   });
 
   it('stops at the expansion limit and says so', () => {

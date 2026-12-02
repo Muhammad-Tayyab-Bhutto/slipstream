@@ -1,7 +1,7 @@
 import { compareDates } from './dates';
 import { evaluateEdge } from './graph';
 import type { Graph } from './graph';
-import { compareSeverity } from './severity';
+import { compareSeverity, isAtRisk } from './severity';
 import type { SeverityReason } from './severity';
 import { isCrossTeam, teamLabel } from './team';
 import type { Config, IssueFacts, Severity, TeamRef } from './types';
@@ -22,6 +22,8 @@ export interface ChainNode {
   blockerProjectedEta?: string;
   /** Set when the blocker's projected ETA comes from an upstream issue, e.g. "via SLIPPLAT-1". */
   blockerProjectedVia?: string;
+  /** For `no-eta`: the issue that has no ETA and should be fixed. */
+  missingEtaKey?: string;
   team?: TeamRef;
   crossTeam: boolean;
 }
@@ -30,8 +32,10 @@ export interface ChainResult {
   rootId: string;
   rootKey?: string;
   nodes: ChainNode[];
-  /** Nodes with severity above `none`. */
+  /** Nodes at risk (watch, high, critical). `no-eta` nodes are listed in `noEta`, not here. */
   affected: ChainNode[];
+  /** Nodes whose risk cannot be assessed because an upstream ETA is missing. */
+  noEta: ChainNode[];
   /** Distinct team labels of affected nodes, sorted. */
   affectedTeams: string[];
   cycleDetected: boolean;
@@ -75,6 +79,7 @@ export function walkImpactChain(
     rootKey: root?.key,
     nodes: [],
     affected: [],
+    noEta: [],
     affectedTeams: [],
     cycleDetected: false,
     truncated: false,
@@ -119,6 +124,7 @@ export function walkImpactChain(
           marginDays: edge.marginDays,
           blockerProjectedEta: edge.blockerProjectedEta,
           blockerProjectedVia: edge.blockerProjectedVia,
+          missingEtaKey: edge.missingEtaKey,
           team: dependentTeam,
           crossTeam: isCrossTeam(
             { team: blockerTeam, project: blocker.project },
@@ -146,7 +152,8 @@ export function walkImpactChain(
     (a, b) =>
       a.depth - b.depth || compareSeverity(b.severity, a.severity) || a.key.localeCompare(b.key),
   );
-  result.affected = result.nodes.filter((n) => n.severity !== 'none');
+  result.affected = result.nodes.filter((n) => isAtRisk(n.severity));
+  result.noEta = result.nodes.filter((n) => n.severity === 'no-eta');
   const labels = new Set(result.affected.map((n) => teamLabel(n.team, { project: n.project })));
   result.affectedTeams = [...labels].sort();
   return result;

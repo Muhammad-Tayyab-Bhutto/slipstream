@@ -84,6 +84,8 @@ export interface EdgeResult extends EdgeEvaluation {
   blockerProjectedEta?: string;
   /** Key of the upstream issue that sets the blocker's projected ETA. Absent when the blocker's own ETA is used. */
   blockerProjectedVia?: string;
+  /** For `no-eta`: key of the issue that has no ETA (the blocker, or an upstream blocker). Fix this one. */
+  missingEtaKey?: string;
 }
 
 /** Evaluate one edge using the blocker's projected ETA. Never throws. */
@@ -106,11 +108,14 @@ export function evaluateEdge(g: Graph, edge: Edge, config: Config): EdgeResult {
   );
   const via =
     projection.originId !== edge.blockerId ? g.facts.get(projection.originId)?.key : undefined;
+  const missing =
+    evaluation.severity === 'no-eta' ? g.facts.get(projection.originId)?.key : undefined;
   return {
     ...base,
     ...evaluation,
     blockerProjectedEta: projection.eta,
     ...(via ? { blockerProjectedVia: via } : {}),
+    ...(missing ? { missingEtaKey: missing } : {}),
   };
 }
 

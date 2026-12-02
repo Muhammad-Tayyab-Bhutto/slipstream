@@ -57,9 +57,9 @@ describe('demo scenario golden test', () => {
     expect(sev('SLIPPLAT-1', 'SLIPPAY-3')).toBe('high');
     expect(sev('SLIPPLAT-1', 'SLIPMOB-2')).toBe('watch');
     expect(sev('SLIPPAY-1', 'SLIPMOB-1')).toBe('watch');
-    const counts = { critical: 0, high: 0, watch: 0, none: 0 };
+    const counts = { critical: 0, high: 0, watch: 0, 'no-eta': 0, none: 0 };
     for (const r of byEdge.values()) counts[r.severity]++;
-    expect(counts).toEqual({ critical: 1, high: 1, watch: 2, none: 4 });
+    expect(counts).toEqual({ critical: 1, high: 1, watch: 2, 'no-eta': 0, none: 4 });
     // Untouched edges stay quiet, including the same-team link.
     expect(sev('SLIPPLAT-2', 'SLIPPLAT-4')).toBe('none');
     expect(sev('SLIPPAY-2', 'SLIPMOB-4')).toBe('none');

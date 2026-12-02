@@ -1,6 +1,11 @@
 export type StatusCategory = 'new' | 'indeterminate' | 'done';
 export type EtaSource = 'dueDate' | 'sprint' | 'fixVersion' | 'epic' | 'unknown';
-export type Severity = 'none' | 'watch' | 'high' | 'critical';
+/**
+ * Risk level of an edge. `no-eta` is not a risk level: it means the blocker's date is unknown,
+ * so nothing can be compared. It ranks above `none` and below `watch`, is shown as a grey
+ * "No ETA" badge, has its own counter and never alerts.
+ */
+export type Severity = 'none' | 'no-eta' | 'watch' | 'high' | 'critical';
 
 export interface SprintFacts {
   id: number;
