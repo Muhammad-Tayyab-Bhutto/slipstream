@@ -17,14 +17,17 @@ export type SeverityReason =
   | 'after-release'
   | 'after-dependent-eta'
   | 'blocker-eta-unknown'
+  | 'dependent-eta-unknown'
   | 'thin-margin'
   | 'ok'
-  | 'no-dependent-eta'
+  | 'both-eta-unknown'
   | 'missing-data';
 
 export interface EdgeEvaluation {
   severity: Severity;
   reason: SeverityReason;
+  /** For `no-eta`: which side has no date. */
+  missing?: 'blocker' | 'dependent';
   /** Days between blocker ETA and dependent ETA (dependent minus blocker). Absent if either is unknown. */
   marginDays?: number;
 }
@@ -43,7 +46,8 @@ export interface EdgeInput {
  * critical: blocker ETA after the dependent's release date.
  * high:     blocker ETA after the dependent's ETA.
  * watch:    margin under the threshold.
- * no-eta:   blocker ETA unknown while the dependent has one (not a risk level, never alerts).
+ * no-eta:   exactly one side has no ETA, so the pair cannot be compared (not a risk level, never
+ *            alerts). `missing` says which side to fix. Both sides unknown is `none`.
  */
 export function evaluateEdgeInput(input: EdgeInput, config: Config): EdgeEvaluation {
   if (input.blockerDone || input.dependentDone) return { severity: 'none', reason: 'resolved' };
@@ -58,10 +62,12 @@ export function evaluateEdgeInput(input: EdgeInput, config: Config): EdgeEvaluat
   }
   if (!blockerEta) {
     return dependentEta
-      ? { severity: 'no-eta', reason: 'blocker-eta-unknown' }
-      : { severity: 'none', reason: 'no-dependent-eta' };
+      ? { severity: 'no-eta', reason: 'blocker-eta-unknown', missing: 'blocker' }
+      : { severity: 'none', reason: 'both-eta-unknown' };
   }
-  if (!dependentEta) return { severity: 'none', reason: 'no-dependent-eta' };
+  if (!dependentEta) {
+    return { severity: 'no-eta', reason: 'dependent-eta-unknown', missing: 'dependent' };
+  }
   if (compareDates(blockerEta, dependentEta) > 0) {
     return { severity: 'high', reason: 'after-dependent-eta', marginDays };
   }

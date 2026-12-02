@@ -20,3 +20,7 @@ Everything in this file was read on developer.atlassian.com (or in the installed
 - Whether `ignoreSelf` drops `asUser` writes (D1.2). Community evidence suggests only `asApp`.
 - Jira REST response shapes used by `src/jira/paginate.ts` (`startAt/total/isLast`, `nextPageToken`) and the sprint `endDate` format (D1.3).
 - Granular scope names (D1.3).
+
+## Environment findings
+
+- `/usr/bin/forge` on this machine is an unrelated program (ZOE, "zoeParseOptions"), not the Atlassian Forge CLI. Install the real one (`npm i -g @forge/cli`) and make sure it comes first on `PATH`, or run it as `npx forge`. No Forge login or credentials exist on this machine yet, so nothing has been deployed.

@@ -18,6 +18,8 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 - Cooldown scheduling helper and carry-over list builder (`src/alerts`).
 - `docs/VERIFIED.md`.
 
+- A dependent without an ETA, whose blocker has one, is also `no-eta` (names the dependent). Both sides unknown stays `none`.
+
 ### Changed
 
 - Alert cooldown now records suppressed changes and lists them as "Also changed since last alert" in the next alert. The hourly digest trigger was removed.

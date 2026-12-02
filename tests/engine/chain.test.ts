@@ -70,6 +70,46 @@ describe('projectEta', () => {
   });
 });
 
+describe('dependents without an ETA', () => {
+  it('flags the dependent as no-eta, names it, and never counts it as at risk', () => {
+    const g = buildGraph([e('A', 'B')], [named('A', '2026-12-20'), named('B')]);
+    const [edge] = evaluateAll(g, cfg);
+    expect(edge).toMatchObject({
+      severity: 'no-eta',
+      reason: 'dependent-eta-unknown',
+      missingEtaKey: 'B',
+    });
+    const r = walkImpactChain(g, 'A', cfg);
+    expect(r.nodes[0]).toMatchObject({ key: 'B', severity: 'no-eta', missingEtaKey: 'B' });
+    expect(r.affected).toEqual([]);
+    expect(r.noEta.map((n) => n.key)).toEqual(['B']);
+    expect(r.affectedTeams).toEqual([]);
+  });
+
+  it('names the blocker when the blocker is the one without a date', () => {
+    const g = buildGraph([e('A', 'B')], [named('A'), named('B', '2026-12-20')]);
+    expect(evaluateAll(g, cfg)[0]).toMatchObject({ severity: 'no-eta', missingEtaKey: 'A' });
+  });
+
+  it('leaves two undated issues alone', () => {
+    const g = buildGraph([e('A', 'B')], [named('A'), named('B')]);
+    expect(evaluateAll(g, cfg)[0]).toMatchObject({ severity: 'none' });
+    expect(evaluateAll(g, cfg)[0]?.missingEtaKey).toBeUndefined();
+  });
+
+  it('still judges later hops when an undated dependent adopts its upstream ETA', () => {
+    const g = buildGraph(
+      [e('A', 'B'), e('B', 'C')],
+      [named('A', '2026-12-20'), named('B'), named('C', '2026-12-18')],
+    );
+    const r = walkImpactChain(g, 'A', cfg);
+    expect(r.nodes.map((n) => [n.key, n.severity])).toEqual([
+      ['B', 'no-eta'],
+      ['C', 'high'],
+    ]);
+  });
+});
+
 describe('walkImpactChain', () => {
   it('walks to depth 3 and no further', () => {
     const ids = ['A', 'B', 'C', 'D', 'E'];

@@ -84,7 +84,10 @@ export interface EdgeResult extends EdgeEvaluation {
   blockerProjectedEta?: string;
   /** Key of the upstream issue that sets the blocker's projected ETA. Absent when the blocker's own ETA is used. */
   blockerProjectedVia?: string;
-  /** For `no-eta`: key of the issue that has no ETA (the blocker, or an upstream blocker). Fix this one. */
+  /**
+   * For `no-eta`: key of the issue that has no ETA. This is the dependent when only the dependent
+   * lacks a date, otherwise the blocker or the upstream blocker that makes the projection unknown.
+   */
   missingEtaKey?: string;
 }
 
@@ -109,7 +112,11 @@ export function evaluateEdge(g: Graph, edge: Edge, config: Config): EdgeResult {
   const via =
     projection.originId !== edge.blockerId ? g.facts.get(projection.originId)?.key : undefined;
   const missing =
-    evaluation.severity === 'no-eta' ? g.facts.get(projection.originId)?.key : undefined;
+    evaluation.severity !== 'no-eta'
+      ? undefined
+      : evaluation.missing === 'dependent'
+        ? dependent.key
+        : g.facts.get(projection.originId)?.key;
   return {
     ...base,
     ...evaluation,

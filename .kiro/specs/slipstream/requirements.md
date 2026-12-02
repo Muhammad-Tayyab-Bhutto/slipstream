@@ -9,7 +9,7 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 - **Release date (of a dependent)**: release date of its earliest fixVersion, else its parent epic's.
 - **Projected ETA**: the ETA a blocker is expected to reach, `max(own ETA, projected ETA of its own open blockers)`. Used for chain propagation.
 - **Severity**: `critical` (blocker ETA after dependent's release date), `high` (blocker ETA after dependent's ETA), `watch` (margin under N days), `none`.
-- **No ETA**: a separate state, not a severity of risk. It applies when the blocker's (projected) ETA is unknown while the dependent has an ETA. It is shown as a grey "No ETA" badge, has its own counter, is never counted as Watch and never alerts.
+- **No ETA**: a separate state, not a severity of risk. It applies when exactly one side of an edge has no ETA: the blocker's (projected) ETA is unknown while the dependent has one, or the dependent has none while the blocker does. When both sides are unknown the edge is `none` (nothing to compare, and flagging every unplanned link would be noise). It is shown as a grey "No ETA" badge, has its own counter, is never counted as Watch and never alerts.
 - **Slip**: a change that moves a blocker's ETA later, moves it back to a not-started status, or removes its sprint or version (a punt).
 - **Stale**: an unresolved blocker with no update for N days.
 - **Team data source**: `twg` (Teamwork Graph), `jira-field` (Jira Team field), `project` (project label or key).
@@ -54,7 +54,7 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 **Story**: As an assignee, I want to open an issue and see what blocks me and what I block.
 
 1. THE SYSTEM SHALL provide a UI Kit issue panel with three sections: Blocked by, Blocking, Impact chain (collapsible).
-2. THE SYSTEM SHALL show for each blocker: key, summary, team, owner, ETA with source, severity lozenge with text, and "slipped from X to Y" when the latest slip is recorded. WHEN the state is No ETA, THE SYSTEM SHALL show a grey "No ETA" badge and a hint naming the issue that has no ETA ("Set a sprint, due date or version on SLIPPLAT-3"), using the engine's `missingEtaKey`.
+2. THE SYSTEM SHALL show for each blocker: key, summary, team, owner, ETA with source, severity lozenge with text, and "slipped from X to Y" when the latest slip is recorded. WHEN the state is No ETA, THE SYSTEM SHALL show a grey "No ETA" badge and a hint naming the issue that has no ETA, which may be the blocker, an upstream blocker, or the dependent itself ("Set a sprint, due date or version on SLIPPLAT-3"), using the engine's `missingEtaKey`.
 3. THE SYSTEM SHALL show for "Blocking" the dependents in other teams that this issue puts at risk, with severity.
 4. THE SYSTEM SHALL show the impact chain with depth, issue, team and severity, and a list of affected teams. WHEN a row's blocker ETA is a projection, THE SYSTEM SHALL label it "projected ETA (via SLIPPLAT-1)", naming the upstream issue that sets it. The chain walk SHALL keep cycle protection and the depth limit of 3.
 5. WHEN the user chooses "Notify blocker owner", THE SYSTEM SHALL post a structured comment on the blocker that mentions its owner, and SHALL show the result.

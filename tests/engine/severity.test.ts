@@ -86,12 +86,23 @@ describe('evaluateEdgeInput', () => {
     );
   });
 
-  it('is none when nothing can be compared', () => {
-    expect(ev({}).severity).toBe('none');
+  it('is none when neither side has an ETA', () => {
+    expect(ev({})).toMatchObject({ severity: 'none', reason: 'both-eta-unknown' });
+  });
+
+  it('is no-eta when the dependent has no ETA but the blocker does, naming the dependent side', () => {
     expect(ev({ blockerEta: '2026-12-20' })).toMatchObject({
-      severity: 'none',
-      reason: 'no-dependent-eta',
+      severity: 'no-eta',
+      reason: 'dependent-eta-unknown',
+      missing: 'dependent',
     });
+    expect(ev({ dependentEta: '2026-12-20' }).missing).toBe('blocker');
+    expect(ev({ blockerEta: '2026-12-20', dependentEta: 'tbd' }).severity).toBe('no-eta');
+  });
+
+  it('stays none for resolved issues even when a date is missing', () => {
+    expect(ev({ blockerEta: '2026-12-20', dependentDone: true }).severity).toBe('none');
+    expect(ev({ blockerDone: true, dependentEta: '2026-12-20' }).severity).toBe('none');
   });
 
   it('is none when either side is resolved', () => {

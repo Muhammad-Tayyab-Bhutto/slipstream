@@ -236,10 +236,10 @@ Rules:
 - **Dependent release date**: earliest fixVersion `releaseDate` of the dependent, else its epic's.
 - **Severity** (applies only when both issues are not done; margin in whole days):
   1. blocker ETA > dependent release date: `critical`.
-  2. blocker (projected) ETA unknown and dependent ETA known: `no-eta` (own state, rank between none and watch, never alerts). `missingEtaKey` names the issue to fix (the blocker, or the upstream issue whose missing ETA makes the projection unknown).
+  2. exactly one side unknown: `no-eta` (own state, rank between none and watch, never alerts, counted in the No ETA counter). Blocker (projected) ETA unknown and dependent ETA known: `missingEtaKey` is the blocker, or the upstream issue whose missing ETA makes the projection unknown. Dependent ETA unknown and blocker ETA known: `missingEtaKey` is the dependent. Both unknown: `none`.
   3. blocker ETA > dependent ETA: `high`.
   4. 0 ≤ dependentEta − blockerEta < N: `watch`.
-  5. otherwise `none`. Unknown dependent ETA gives `none` (nothing to compare), unless rule 1 applies.
+  5. otherwise `none`. Rule 1 (critical) still applies when the dependent has no ETA but the blocker passes its release date.
   Only `watch`, `high` and `critical` count as risk (`isAtRisk`). Chain `affected` and `affectedTeams` use only those; `no-eta` nodes are reported separately in `noEta`.
 - **Slip kinds**: `later` (new ETA strictly after old), `punt` (sprint or version removed and ETA became later or unknown), `regress` (status category went from `indeterminate` or `done` to `new`).
 - **Impact chain** (approved): BFS from the root over blocker-to-dependent edges, depth ≤ 3, `visited` set (cycles terminate and set `cycleDetected`). Each hop uses the **projected ETA** of its blocker, `max(own ETA, projected ETA of the upstream blocker)`. Unknown upstream propagates as unknown (hop becomes `no-eta` if it has an ETA). Each node also carries `projectedVia` (the key of the upstream issue that sets its projected ETA, absent when its own ETA is the later one) so the UI can show "projected ETA (via SLIPPLAT-1)". Output: nodes with depth, path, severity, team, projectedVia; plus the distinct affected teams. **[DECISION: projection]** This is my interpretation of "a slip propagates". It makes the PLAT → PAY → MOB demo meaningful and is easy to test.
