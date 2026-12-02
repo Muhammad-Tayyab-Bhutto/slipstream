@@ -8,7 +8,8 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 - **ETA**: planned finish date of an issue, resolved in this order: due date, end date of its sprint (active, else earliest future), release date of its earliest fixVersion, ETA of its parent epic by the same rules, else unknown. The result records which source produced it.
 - **Release date (of a dependent)**: release date of its earliest fixVersion, else its parent epic's.
 - **Projected ETA**: the ETA a blocker is expected to reach, `max(own ETA, projected ETA of its own open blockers)`. Used for chain propagation.
-- **Severity**: `critical` (blocker ETA after dependent's release date), `high` (blocker ETA after dependent's ETA), `watch` (margin under N days, or blocker ETA unknown while dependent has an ETA), `none`.
+- **Severity**: `critical` (blocker ETA after dependent's release date), `high` (blocker ETA after dependent's ETA), `watch` (margin under N days), `none`.
+- **No ETA**: a separate state, not a severity of risk. It applies when the blocker's (projected) ETA is unknown while the dependent has an ETA. It is shown as a grey "No ETA" badge, has its own counter, is never counted as Watch and never alerts.
 - **Slip**: a change that moves a blocker's ETA later, moves it back to a not-started status, or removes its sprint or version (a punt).
 - **Stale**: an unresolved blocker with no update for N days.
 - **Team data source**: `twg` (Teamwork Graph), `jira-field` (Jira Team field), `project` (project label or key).
@@ -53,7 +54,7 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 **Story**: As an assignee, I want to open an issue and see what blocks me and what I block.
 
 1. THE SYSTEM SHALL provide a UI Kit issue panel with three sections: Blocked by, Blocking, Impact chain (collapsible).
-2. THE SYSTEM SHALL show for each blocker: key, summary, team, owner, ETA with source, severity lozenge with text, and "slipped from X to Y" when the latest slip is recorded.
+2. THE SYSTEM SHALL show for each blocker: key, summary, team, owner, ETA with source, severity lozenge with text, and "slipped from X to Y" when the latest slip is recorded. WHEN the state is No ETA, THE SYSTEM SHALL show a grey "No ETA" badge and a hint naming the issue that has no ETA ("Set a sprint, due date or version on SLIPPLAT-3"), using the engine's `missingEtaKey`.
 3. THE SYSTEM SHALL show for "Blocking" the dependents in other teams that this issue puts at risk, with severity.
 4. THE SYSTEM SHALL show the impact chain with depth, issue, team and severity, and a list of affected teams. WHEN a row's blocker ETA is a projection, THE SYSTEM SHALL label it "projected ETA (via SLIPPLAT-1)", naming the upstream issue that sets it. The chain walk SHALL keep cycle protection and the depth limit of 3.
 5. WHEN the user chooses "Notify blocker owner", THE SYSTEM SHALL post a structured comment on the blocker that mentions its owner, and SHALL show the result.
@@ -61,7 +62,7 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 7. WHEN the user chooses "Mark accepted risk" on an edge, THE SYSTEM SHALL suppress alerts for that edge until the blocker ETA changes.
 8. WHILE data loads, THE SYSTEM SHALL show a loading state. WHEN there are no dependencies, THE SYSTEM SHALL show an empty state that explains how to link issues. WHEN a call fails, THE SYSTEM SHALL show an error state with a retry action.
 9. IF a linked issue is not visible to the user, THEN THE SYSTEM SHALL show "Restricted issue" for that row and keep the rest.
-10. THE SYSTEM SHALL show severity with both colour and a text label (Critical, High, Watch).
+10. THE SYSTEM SHALL show severity with both colour and a text label (Critical, High, Watch, No ETA).
 
 ## R4. Alerts (F4)
 **Story**: As the assignee of a blocked issue, I want to be told the moment my blocker slips, with what it means and who owns it.
@@ -70,8 +71,12 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 2. THE comment SHALL state what changed (old ETA to new ETA), the new severity, the blocker key with link and owner, and SHALL mention the dependent's assignee.
 3. IF the dependent has no assignee, THEN THE SYSTEM SHALL mention the reporter, and if none, post without a mention.
 4. WHERE the configured alert severities do not include the new severity, THE SYSTEM SHALL record the alert as `suppressed:severity` and post nothing.
-5. WHERE a cooldown is configured (default 15 minutes) AND an alert was posted on that dependent inside the period, THE SYSTEM SHALL post nothing, SHALL record the change in storage as `suppressed:cooldown` with a one-line summary, and SHALL include those recorded changes as an "Also changed since last alert" list in the next alert comment posted on that dependent after the cooldown. Analyses started by the demo actions SHALL bypass the cooldown (never the dedupe key). THE SYSTEM SHALL NOT run a separate digest job.
-5a. WHEN the daily recompute finds an edge whose current alert key has only `suppressed:cooldown` outcomes (never `sent`), the cooldown has ended, and the edge is still at risk, THE SYSTEM SHALL post the alert, so a suppressed change is delayed by at most one day.
+4a. THE SYSTEM SHALL NEVER alert for the No ETA state or for `none`, regardless of settings, and SHALL NOT offer No ETA as an alert severity.
+5. WHERE a cooldown is configured (default 15 minutes) AND an alert was posted on that dependent inside the period, THE SYSTEM SHALL post nothing, SHALL record the change in storage as `suppressed:cooldown` with a one-line summary, and SHALL schedule a delayed async event that re-evaluates that dependent's edges when the cooldown ends.
+5a. WHEN the delayed event fires, THE SYSTEM SHALL reload the current state and, for each edge still at risk whose alert key has not been sent, post one alert that includes an "Also changed since last alert" list of the recorded suppressed changes (up to 5 lines, then "and N more"), then mark them included. IF the edge is no longer at risk, THE SYSTEM SHALL post nothing and mark the rows `resolved`.
+5b. IF the cooldown is longer than the platform's maximum event delay (15 minutes, verified in the async events docs), THEN THE SYSTEM SHALL re-schedule itself in steps of at most that delay until the cooldown ends. IF the cooldown has not ended when the event fires (settings changed, another alert sent), THE SYSTEM SHALL re-schedule for the remaining time.
+5c. THE SYSTEM SHALL keep at most one pending re-evaluation per dependent.
+5d. THE daily recompute SHALL act only as a safety net: for an at-risk edge that has `suppressed:cooldown` rows, no pending re-evaluation and an ended cooldown, it SHALL post the alert. THE SYSTEM SHALL NOT run a separate digest job. Analyses started by the demo actions SHALL bypass the cooldown (never the dedupe key).
 6. WHERE an edge is marked accepted risk and the blocker ETA is unchanged, THE SYSTEM SHALL record `suppressed:accepted` and post nothing.
 7. THE SYSTEM SHALL write every alert outcome (`sent`, `deferred`, `suppressed:*`, `failed`) to the alert log with the dedupe key.
 8. IF posting a comment fails (permissions, 4xx), THEN THE SYSTEM SHALL record `failed` with a short reason and SHALL NOT retry the same dedupe key more than the bounded retry count.
@@ -81,8 +86,8 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 **Story**: As a program manager, I want one page that shows every at-risk dependency across teams.
 
 1. THE SYSTEM SHALL provide a Jira global page "Slipstream dashboard" (UI Kit).
-2. THE SYSTEM SHALL show counters: critical, high, watch, stale, slipped this week.
-3. THE SYSTEM SHALL show a table of at-risk edges with columns blocker, dependent, teams, ETAs, severity, last slip, and filters for team, project, severity and release.
+2. THE SYSTEM SHALL show counters: critical, high, watch, no ETA, stale, slipped this week. The No ETA counter is separate and is not included in Watch.
+3. THE SYSTEM SHALL show a table of at-risk edges with columns blocker, dependent, teams, ETAs, severity, last slip, and filters for team, project, severity (including No ETA) and release.
 4. THE SYSTEM SHALL sort by severity then by blocker ETA, and allow reversing either.
 5. THE SYSTEM SHALL show a "Getting started" card until dismissed, explaining the one-time step: open any issue, click the Slipstream button, and (admins) choose "Show for all work items".
 6. WHEN the user turns on "Team view", THE SYSTEM SHALL show a matrix or list of blocking team to blocked team with counts and worst severity.
@@ -93,7 +98,7 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 ## R6. Settings (F6)
 **Story**: As a Jira admin, I want to choose what Slipstream watches and when it alerts.
 
-1. THE SYSTEM SHALL provide a Jira admin page (admin only) with: projects to watch, dependency link types (and which side is the blocker), watch margin days (default 3), stale days (default 10), alert severities, cooldown minutes, and project team labels.
+1. THE SYSTEM SHALL provide a Jira admin page (admin only) with: projects to watch, dependency link types (and which side is the blocker), watch margin days (default 3), stale days (default 10), alert severities (critical, high, watch), cooldown minutes, and project team labels.
 2. THE SYSTEM SHALL validate inputs (integers in range, known projects and link types) and show errors beside the field.
 3. THE SYSTEM SHALL default to: all projects the app can see, link type "Blocks" (outward = blocker), severities critical and high, cooldown 15 minutes (per dependent).
 4. THE SYSTEM SHALL show Teamwork Graph status: `connected`, `no scopes granted or no data`, `no user context`, or `error`, with a retry button and a link to docs/TWG_SETUP.md.

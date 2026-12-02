@@ -12,31 +12,31 @@ Deadline: 22 Dec 2026, 12:00 PT. Day 1 is the day you approve this spec. Tick a 
 - [ ] D1.3 [D] T0 Jira REST check: issue fetch fields (sprint objects with `endDate`, `fixVersions.releaseDate`, `parent`, `issuelinks`), `POST /rest/api/3/search/jql` pagination, field discovery (`Sprint`, Team field), granular scope names. Finalize `permissions.scopes`.
 - [x] D1.4 [T] `engine/types.ts` and `engine/eta.ts`: due date, sprint (active then earliest future, ignore closed), fixVersion earliest, epic, unknown. Cases: all sources, ties, missing dates, closed sprints, epic without dates, parent loop guard.
 - [x] D1.5 [T] `engine/slip.ts`: `later`, `punt`, `regress`, no-change, unknown→known, known→unknown.
-- [x] D1.6 [T] `engine/severity.ts`: critical, high, watch (margin, unknown blocker ETA), none, boundaries (margin = N−1, N, 0, negative), dependent without ETA, done issues, configurable N.
+- [x] D1.6 [T] `engine/severity.ts`: critical, high, watch (margin), `no-eta` (unknown blocker ETA, own state, never alerts), none, boundaries (margin = N−1, N, 0, negative), dependent without ETA, done issues, configurable N.
 - [x] D1.7 [T] `engine/chain.ts`: depth 3 limit, cycles (A→B→A, A→B→C→A, self-link), diamonds, projected ETA, team aggregation, unknown propagation. `engine/dedupe.ts`: key stability.
-- [ ] D1.8 `jira/` client: `requestJira` wrapper with retry/backoff/jitter, `Retry-After`, pagination helper, permission errors mapped to typed results. [T] with a fake fetch.
+- [x] D1.8 `jira/` client: retry with backoff and jitter (429 always, 5xx and network errors on idempotent calls), `Retry-After`, request budget and time budget, pagination helpers (offset and token), typed results with permission errors mapped, path builder that encodes values, Forge adapter (`@forge/api`) kept separate. [T] with fakes. Response shapes for pagination are confirmed in D1.3.
 - [ ] D1.9 `jira/map.ts`: REST issue JSON → `IssueFacts`, including link direction by configured `blockerSide`. [T] using captured payloads from D1.3.
 - [ ] D1.10 `triggers/onJiraEvent.ts`: field filter, debounce token, queue push. [T] filter logic as a pure function.
 - [ ] D1.11 Commit and tag `m1`.
 
 ## Days 3-4: TeamResolver, storage, alerts (F2, F4)
 - [ ] D3.1 [D] Read storage query docs. Finalize entity schema from design section 4 (entities and indexes cannot be deleted after deploy). Deploy to development and wait for index status ACTIVE.
-- [ ] D3.2 `storage/` repositories (edges, snapshots, slips, alerts, settings, caches) with batch writes ≤ 25 ops, typed, and an in-memory fake for tests. [T] contract tests run against the fake.
+- [x] D3.2 `storage/` ports and repositories (settings, edges, snapshots, slips, alerts, meta/TTL keys), schema definition, and an in-memory fake that enforces Forge limits (key regex, 240 KiB, 25-op batches, attribute types, index rules, TTL, FAIL_IF_EXISTS). [T] The real `@forge/kvs` adapter is added with D3.1 once the entity docs are re-read and a dev site exists.
 - [ ] D3.3 [D] `teams/TeamResolver` interface, `JiraFallbackResolver` (Team field → project label → project key), `CompositeTeamResolver` with cache. [T] fallback order, no-team different-project rule, cache hit/miss/expiry.
 - [ ] D3.4 [D] `TwgTeamResolver` with curated queries (`atlassianUserInTeams`, `atlassianTeamMembers`, both listed in the docs; confirm by schema introspection first and report any name change). T0: GraphQL introspection of `AtlassianTeam` for lead fields, ARI formats (user, team, issue), check Team field ID vs TWG team ID. [T] with a fake `requestTeamworkGraph`: ok, empty, GraphQL errors, thrown error, partial, `QUERY_NOT_FOUND`.
 - [ ] D3.5 [D] TWG probe service (`echo`, then `atlassianUserInTeams` for the current user) producing `connected | empty-or-no-scope | no-user-context | error`; store in `twg:status`.
 - [ ] D3.6 `triggers/analyzeConsumer.ts`: load, facts, ETA, slip, edges, chain, persist. Idempotent upserts. [T] orchestration with fakes (duplicate event, rapid edits, restricted issue, deleted link).
 - [ ] D3.7 [D] `alerts/` policy (pure, [T]): severity filter, accepted risk, cooldown (default 15 min, `bypassCooldown`), dedupe. Comment composer (ADF with mention; T0 confirm node format) [T] snapshot of output. Check docs once more for any better Forge notification mechanism than an @mention comment; record the result.
-- [ ] D3.8 Cooldown carry-over: store `suppressed:cooldown` rows, build "Also changed since last alert" list (cap 5 + "and N more"), mark included. [T]
-- [ ] D3.9 `dailyRecompute` with batching, cursor, stale detection, pruning, and posting alerts that were only suppressed by cooldown. [T] cursor resume without double processing.
+- [ ] D3.8 Cooldown: store `suppressed:cooldown` rows, push delayed `reevaluate-dependent` event (delay = min(remaining + 5 s, 900), one pending per dependent, re-push when early), build "Also changed since last alert" list (cap 5 + "and N more"), mark `included` or `resolved`. [T] with fake queue and clock; the pure delay helper already exists in `src/alerts/cooldown.ts`.
+- [ ] D3.9 `dailyRecompute` with batching, cursor, stale detection, pruning, and safety-net posting for at-risk edges that have suppressed rows, an ended cooldown and no pending marker. [T] cursor resume without double processing.
 - [ ] D3.10 End-to-end on the dev site by hand: change a sprint, see the edge, slip and comment. Commit and tag `m2`.
 
 ## Days 5-7: issue panel, dashboard, settings, demo seed (F3, F5, F6)
 - [ ] D5.1 [D] Check UI Kit component docs (DynamicTable, Lozenge, Tabs, Select, Modal, Expand/collapse, Pagination, charts, Form). Fix the component list in `docs/VERIFIED.md`.
 - [ ] D5.2 `resolvers/` service layer shared by UI and Rovo: `getIssueRisk`, `listAtRisk`, `getChain`, `notifyOwner`, `acceptRisk`, `explainRisk` (deterministic). [T]
-- [ ] D5.3 Issue panel UI: three sections, loading/empty/error, restricted rows, team indicator, actions with feedback. Manual a11y check.
+- [ ] D5.3 Issue panel UI: three sections, loading/empty/error, restricted rows, team indicator, grey "No ETA" badge with a hint naming the issue to fix, actions with feedback. Manual a11y check.
 - [ ] D5.4 "Explain risk" deterministic text builder [T] plus `rovo.isEnabled()` / `rovo.open()` button.
-- [ ] D5.5 Dashboard: counters, filters, sort, server-side pagination, Team view, 14-day timeline, empty/error states.
+- [ ] D5.5 Dashboard: counters (critical, high, watch, no ETA, stale, slipped this week), filters, sort, server-side pagination, Team view, 14-day timeline, empty/error states.
 - [ ] D5.6 Settings: all fields with validation, TWG and Rovo status, project team labels, save/load. [T] validation functions.
 - [ ] D5.7 [D] Demo fixture `tests/fixtures/demo.ts` (SLIPPLAT/SLIPPAY/SLIPMOB keys, sprints S1 to S4) and golden test: baseline all `none`; step 1 SLIPPAY-1 critical, SLIPPAY-3 high, SLIPMOB-2 and SLIPMOB-1 watch (MOB-1 `projectedVia` SLIPPLAT-1); step 2 SLIPMOB-2 and SLIPMOB-1 high.
 - [ ] D5.8 [D] Demo seed (`demo/`): preflight (key collision, Jira Software present), projects, boards, sprints, release 4.2, epics, stories, 8 links, project property marker, state record. Idempotent.
