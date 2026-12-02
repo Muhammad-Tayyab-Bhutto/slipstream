@@ -5,10 +5,11 @@ Read on developer.atlassian.com. "Verified" means I read the page. Items marked 
 
 | # | Finding (source) | Effect on the design |
 |---|---|---|
-| 1 | Trigger events "may take up to 3 minutes to reach your app" ([trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/trigger/)). | The pitch says "within a minute". Alerts will arrive within a few minutes. The issue panel and dashboard compute from live Jira data on open, so they are instantly current. README and video say "within minutes". |
+| 1 | Trigger events "may take up to 3 minutes to reach your app" ([trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/trigger/)). | The pitch says "within a minute". Alerts will arrive within a few minutes. The issue panel and dashboard compute from live Jira data on open, so they are instantly current. README and video say "within minutes" (approved). Community reports (ECO-1848) show ~6 min at peak. **Demo path never waits on delivery**: "Simulate slip" updates the issue and runs the engine synchronously in the same resolver (section 6b). |
 | 2 | Teamwork Graph "always run[s] as the current user; Forge apps can't call the Teamwork Graph API as the app" ([requestTeamworkGraph](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestTeamworkGraph/)). | TWG cannot run in event or scheduled triggers. TWG is used in user-initiated paths (panel, dashboard, settings, Rovo action) and results are cached in storage. Background paths use cache, then the Jira fallback. This is the main reason `TeamResolver` exists. |
 | 3 | Persisted Cypher: registered by an app contributor through TWG Labs or `POST /gateway/api/twg/cypher-queries`, ~1 minute to propagate, key is a UUID stored in app config, immutable ([persisted queries](https://developer.atlassian.com/platform/teamwork-graph/persisted-cypher-queries/)). Community reports 502 on registration and browser-session-only registration. | The core path uses curated queries only (`atlassianUserInTeams`, `atlassianTeamMembers`, `atlassianUserAssignedJiraWorkItems`), which need no registration. One persisted query (team open work) is an optional enhancement behind a config key. Judges never need to register anything. |
-| 4 | Curated queries cap `first` at 25 ([curated queries](https://developer.atlassian.com/platform/teamwork-graph/curated-queries/)). No curated query returns a team lead. | Team lead comes from TWG only if the schema exposes it on `AtlassianTeam` (T0 introspection). Otherwise owner = assignee, else Jira project lead. |
+| 4 | **Curated catalog confirmed by the docs**: `atlassianUserInTeams(userId: ID!)` and `atlassianTeamMembers(teamAri: ID!)` are both in the current table, with `atlassianUserAssignedJiraWorkItems(userId)`. Live schema introspection is still a T0 step before code depends on field names. | Names unchanged. |
+| 4b | Curated queries cap `first` at 25 ([curated queries](https://developer.atlassian.com/platform/teamwork-graph/curated-queries/)). No curated query returns a team lead. | Team lead comes from TWG only if the schema exposes it on `AtlassianTeam` (T0 introspection). Otherwise owner = assignee, else Jira project lead. |
 | 5 | Missing TWG scopes return empty results, not errors ([call the API](https://developer.atlassian.com/platform/teamwork-graph/call-the-teamwork-graph-api/)). Scopes are per object type (`read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:graph:issue:jira`, `read:graph:page:confluence`). | Resolver treats "no rows" as `degraded` unless a probe proves scopes work. Settings runs a probe (`echo`, then `atlassianUserInTeams` for the current user). |
 | 6 | `jira:issuePanel` shows via a button; only users who can edit the issue see it; admins can "Show for all work items" ([issuePanel](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-issue-panel/)). | "Panel on every issue" is not automatic on install. The README and TESTING.md include the one-time step (open any issue, click the Slipstream button, admin picks "Show for all work items"). Dashboard does not depend on it. |
 | 7 | `jira:globalPage` allows one per app; `jira:adminPage` subpages work only with Custom UI ([global page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-global-page/), [admin page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/jira-admin-page/)). | Dashboard = `jira:globalPage` (cross-project, so not a project page). Settings = a single UI Kit `jira:adminPage` with Tabs. Dashboard routes inside the global page, if used, via `view.createHistory()`. |
@@ -16,7 +17,7 @@ Read on developer.atlassian.com. "Verified" means I read the page. Items marked 
 | 9 | `rovo:action` inputs are only `string, integer, number, boolean`; inputs come from an LLM and "should never be used for authorization"; `GET` actions are the safe ones ([action](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/)). | `list-at-risk-dependencies` takes flat string/integer inputs. All three actions are GET and read-only. Input validation returns `{ok:false}` instead of throwing. |
 | 10 | `rovo:mcp`: max one module, max 50 tools, `app.rovo` required (tag ≤ 8, description ≤ 100, keywords total ≤ 50 chars) from 5 Jan 2027. External exposure is off until an admin enables it under Connected apps; endpoint `https://mcp.atlassian.com/forge/<appId>` ([rovo:mcp](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/), [manifest](https://developer.atlassian.com/platform/forge/manifest-reference/)). | Matches the prompt. Added to manifest on day 10 as planned. |
 | 11 | Scheduled triggers: `fiveMinute/hour/day/week`, max 5 per app, no user context, no retry on error, duplicate invocations possible, `timeoutSeconds` up to 900 ([scheduled trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/scheduled-trigger/)). | Daily recompute plus an hourly "flush deferred alerts" trigger. Both idempotent. Progress checkpointed in storage. |
-| 12 | Trigger `filter` supports `ignoreSelf` and `expression`; changelog items give `from/to` and `fromString/toString` for status, fixVersions, duedate ([events](https://developer.atlassian.com/platform/forge/events-reference/jira/)). Link events: `avi:jira:created:issuelink`, `avi:jira:deleted:issuelink` with `sourceIssueId`, `destinationIssueId`, `issueLinkType`. | Field filtering is done in code (reliable) and optionally also in the manifest `expression` once T0 confirms syntax. `ignoreSelf` interaction with `asUser` writes (demo "Simulate slip") is a T0 check. |
+| 12 | Trigger `filter` supports `ignoreSelf` and `expression`; changelog items give `from/to` and `fromString/toString` for status, fixVersions, duedate ([events](https://developer.atlassian.com/platform/forge/events-reference/jira/)). Link events: `avi:jira:created:issuelink`, `avi:jira:deleted:issuelink` with `sourceIssueId`, `destinationIssueId`, `issueLinkType`. | Field filtering is done in code (reliable) and optionally also in the manifest `expression` once T0 confirms syntax. `ignoreSelf` probably covers only `asApp` writes (a community thread on avoiding loops works around it by writing `asApp`; I could not open it to confirm). Our asUser writes are therefore treated as non-self events and must be safe either way. Link changes may not emit `avi:jira:updated:issue`, so the link events are subscribed explicitly (they exist in the docs) and the daily recompute is the safety net. Sprint events are not used. A reported `COMPLEXITY: Expression is too complex` deploy error means the filter expression must stay trivial; field filtering stays in code. The payload has `timestamp` and an optional `webhookTraceValue` (sent as `X-Atlassian-Webhook-Trace`), useful for correlating our own writes. |
 | 13 | Async events: `Queue.push` with `delayInSeconds` (up to 15 min), consumer up to 900 s, 50 events per push ([async events](https://developer.atlassian.com/platform/forge/runtime-reference/async-events-api/)). | Used for debounce and to keep the trigger handler fast. |
 | 14 | Storage: values ≤ 240 KiB; 20 entities, 7 indexes each; named indexes have `partition` and one `range` attribute; indexing runs on deploy and blocks installs until ACTIVE ([custom entities](https://developer.atlassian.com/platform/forge/storage-reference/entities-manifest/), [limits](https://developer.atlassian.com/platform/forge/limits-kvs-ce/)). | Entity set below. Entity and index deletion is not allowed after deploy, so the schema is finalized on day 3 before any shared deployment. |
 | 15 | The Jira Team field value is `{id, name, ...}`; the field key differs per site ([Team field](https://developer.atlassian.com/platform/teams/components/team-field-in-jira-rest-api/)). | Fallback tier 2 finds the field by schema `com.atlassian.teams:rm-teams-custom-field-team` through `GET /rest/api/3/field`, cached in settings. T0: confirm Team field ID equals the TWG team ARI suffix. |
@@ -126,7 +127,7 @@ modules:
       conversationStarters:
         - What's at risk for release 4.2?
         - Which teams are blocking Payments?
-        - Draft a message to the Platform lead about PLAT-12
+        - Draft a message to the Platform lead about SLIPPLAT-12
       actions:
         - get-dependency-risk
         - list-at-risk-dependencies
@@ -138,7 +139,7 @@ modules:
       actionVerb: GET
       description: Returns blockers and dependents of one Jira issue with ETA, team, owner and severity.
       inputs:
-        issueKey: { title: Issue key, type: string, required: true, description: "Jira issue key, for example PAY-12" }
+        issueKey: { title: Issue key, type: string, required: true, description: "Jira issue key, for example SLIPPAY-12" }
     - key: list-at-risk-dependencies
       name: List at-risk dependencies
       function: rovoListAtRisk
@@ -199,7 +200,7 @@ app:
     entities: [ ... see section 4 ... ]
 ```
 
-Scope hygiene: `manage:jira-project` and the sprint write scopes exist only for the demo seed. If review risk outweighs benefit, the seed can move to a documented script (decision at day 5).
+Scope hygiene (approved): `manage:jira-project` and the sprint write scopes are kept for the in-app seed. The README lists every scope with its reason, and `scripts/seed` is the fallback.
 
 ## 4. Data model (Forge storage)
 
@@ -246,7 +247,7 @@ Rules:
   4. 0 ≤ dependentEta − blockerEta < N: `watch`.
   5. otherwise `none`. Unknown dependent ETA gives `none` (nothing to compare), unless rule 2 applies.
 - **Slip kinds**: `later` (new ETA strictly after old), `punt` (sprint or version removed and ETA became later or unknown), `regress` (status category went from `indeterminate` or `done` to `new`).
-- **Impact chain**: BFS from the root over blocker-to-dependent edges, depth ≤ 3, `visited` set (cycles terminate and set `cycleDetected`). Each hop uses the **projected ETA** of its blocker, `max(own ETA, projected ETA of the upstream blocker)`. Unknown upstream propagates as unknown (hop gets `watch` if it has an ETA). Output: nodes with depth, path, severity, team; plus the distinct affected teams. **[DECISION: projection]** This is my interpretation of "a slip propagates". It makes the PLAT → PAY → MOB demo meaningful and is easy to test.
+- **Impact chain** (approved): BFS from the root over blocker-to-dependent edges, depth ≤ 3, `visited` set (cycles terminate and set `cycleDetected`). Each hop uses the **projected ETA** of its blocker, `max(own ETA, projected ETA of the upstream blocker)`. Unknown upstream propagates as unknown (hop gets `watch` if it has an ETA). Each node also carries `projectedVia` (the key of the upstream issue that sets its projected ETA, absent when its own ETA is the later one) so the UI can show "projected ETA (via SLIPPLAT-1)". Output: nodes with depth, path, severity, team, projectedVia; plus the distinct affected teams. **[DECISION: projection]** This is my interpretation of "a slip propagates". It makes the PLAT → PAY → MOB demo meaningful and is easy to test.
 - **Team crossing**: an edge is cross-team when resolved team IDs differ (or names, when IDs are absent). With no team on either side, different projects count as different teams.
 - **Link direction**: settings store `{ typeName, blockerSide: 'outward' | 'inward' }`. For "Blocks", an `outwardIssue` entry means the current issue blocks the linked one.
 - **Dedupe**: `alertKey = blockerId:dependentId:{blockerEta|unknown}:{severity}`. A repeated key means no new alert. Accepting a risk stores the blocker ETA on the edge; any other ETA clears it.
@@ -256,8 +257,10 @@ Rules:
 **Consumer** (`analyzeConsumer`): drop if token is stale → load issue and links (batched `POST /rest/api/3/search/jql` for linked issues, parent fetch in the same batch) → build facts → TeamResolver (cache then fallback) → `resolveEta` → compare with stored snapshot → `detectSlip` → recompute outgoing edges (and incoming edges, to keep the "blocked by" side current) → walk chain → persist in transaction batches (≤ 25 ops) → alert policy → post comments → write alert log.
 **Self-loop control**: the app never writes fields that trigger analysis. Comments do not emit `avi:jira:updated:issue` events (T0 confirms), and the consumer drops events whose actor is the app.
 **Daily recompute**: list issues with configured links in watched projects using JQL (`issueFunction`-free: `issueLinkType in (...)`, T0 confirms JQL), page 50 at a time, push batches of 25 issue IDs to `analyze` with concurrency key; checkpoint `cursor:daily`; stale detection compares `updatedAt` to now; prune old rows.
-**Alert policy** (`alerts/`, pure): input slip + edge before/after + settings + last alert time → `send | defer | suppress(reason)`. Hourly flush posts one digest comment per dependent for `deferred` rows whose `deliverAfter` has passed.
+**Alert policy** (`alerts/`, pure): input slip + edge before/after + settings + last alert time → `send | defer | suppress(reason)`. Cooldown default is 15 minutes. `bypassCooldown` skips only the cooldown, never dedupe. Hourly flush posts one digest comment per dependent for `deferred` rows whose `deliverAfter` has passed (so a 15-minute cooldown can wait up to an hour for its digest; acceptable, noted in README).
 **Comment format**: ADF panel with heading "Slipstream: dependency at risk", a table of old/new ETA, severity text and emoji, blocker link, owner mention, and a footer line "Posted by Slipstream. Change alert settings in Apps > Slipstream". The "Notify blocker owner" comment uses the same builder with different wording.
+**6b. Synchronous demo path**: `analyzeIssue(issueId, { mode: 'sync', bypassCooldown: true })` is the same service function the queue consumer calls. `simulateSlip` resolver: check site-admin, move the issue (Agile `POST /sprint/{id}/issue`) as the user, call `analyzeIssue` (loads about 6 issues, well under the 25 s resolver limit, with a request budget), post comments, return `{ slip, edges, alerts }`, and the UI re-renders from it. When the delayed event arrives, the consumer compares against the already-updated snapshot, finds no slip, and the alert key already exists, so nothing is duplicated. A best-effort `lock:{issueId}` key stops a concurrent consumer from racing the sync path. Seeding is the opposite case (too long for 25 s): it runs in a queue consumer with progress in `demo:state`, then analyses synchronously at the end.
+
 **Rate limit and retry**: `jira/http.ts` wraps `requestJira` with retry on 429/5xx (max 4 attempts, `Retry-After` else 500 ms × 2^n + jitter) and a per-invocation request budget.
 **Permissions**: background work uses `asApp()`. If the app user cannot browse a project, edges to its issues are `restricted`. Panel actions that post comments use `asUser()` where the user clicked (so the comment is attributed to them and permission-checked); alerts use `asApp()`.
 
@@ -309,32 +312,33 @@ Relationship names come from the TWG tutorial; the reversed pattern is validated
 - A shared `SeverityLozenge` and `TeamSourceIndicator` live in `src/frontend/shared`.
 
 ## 9. Demo scenario (shared fixture `tests/fixtures/demo.ts`)
-Dates are offsets from the load day D. Sprints per project: S1 ends D+7, S2 D+14, S3 D+21 (S1 active, S2 and S3 future). Release 4.2 on D+18, created in all three projects.
+Dates are offsets from the load day D. Sprints per project: S1 ends D+7, S2 D+14, S3 D+21, S4 D+28 (S1 active, others future). Release 4.2 on D+18, created in all three projects.
 
 | Issue | Planning | ETA |
 |---|---|---|
-| PLAT-1 Auth token service v2 | S1 | D+7 (this is the slip target) |
-| PLAT-2 Rate-limit gateway | S1 | D+7 |
-| PLAT-3 Event bus schema | S1 | D+7 |
-| PLAT-4 Gateway docs | S2 | D+14 |
-| PAY-1 Checkout on new auth | S2, fixVersion 4.2 | D+14, release D+18 |
-| PAY-2 Refund API on gateway | S2 | D+14 |
-| PAY-3 Saved cards migration | due date D+17, no sprint | D+17 |
-| MOB-1 Mobile checkout | S3 | D+21 |
-| MOB-2 Biometric login | S3 | D+21 |
-| MOB-3 Push events | S2 | D+14 |
-| MOB-4 Refund screen | S3 | D+21 |
+| SLIPPLAT-1 Auth token service v2 | S1 | D+7 (this is the slip target) |
+| SLIPPLAT-2 Rate-limit gateway | S1 | D+7 |
+| SLIPPLAT-3 Event bus schema | S1 | D+7 |
+| SLIPPLAT-4 Gateway docs | S2 | D+14 |
+| SLIPPAY-1 Checkout on new auth | S2, fixVersion 4.2 | D+14, release D+18 |
+| SLIPPAY-2 Refund API on gateway | S2 | D+14 |
+| SLIPPAY-3 Saved cards migration | due date D+17, no sprint | D+17 |
+| SLIPMOB-1 Mobile checkout | S3 | D+21 |
+| SLIPMOB-2 Biometric login | S3 | D+21 |
+| SLIPMOB-3 Push events | S2 | D+14 |
+| SLIPMOB-4 Refund screen | S3 | D+21 |
 
-Links (8, "Blocks"): PLAT-1→PAY-1, PLAT-1→PAY-3, PLAT-1→MOB-2, **PAY-1→MOB-1** (3-level chain PLAT-1 → PAY-1 → MOB-1), PLAT-2→PAY-2, PLAT-3→MOB-3, PAY-2→MOB-4, PLAT-2→PLAT-4 (same team, never alerts).
+Links (8, "Blocks"): SLIPPLAT-1→SLIPPAY-1, SLIPPLAT-1→SLIPPAY-3, SLIPPLAT-1→SLIPMOB-2, **SLIPPAY-1→SLIPMOB-1** (3-level chain SLIPPLAT-1 → SLIPPAY-1 → SLIPMOB-1), SLIPPLAT-2→SLIPPAY-2, SLIPPLAT-3→SLIPMOB-3, SLIPPAY-2→SLIPMOB-4, SLIPPLAT-2→SLIPPLAT-4 (same team, never alerts).
 
-Before the slip every edge is `none`. "Simulate slip" moves PLAT-1 from S1 to S3 (ETA D+21). Expected result (asserted by the golden test):
-- PAY-1 🔴 Critical (D+21 is after release D+18; also after its D+14 ETA).
-- PAY-3 🟠 High (D+21 after due D+17).
-- MOB-2 🟡 Watch (margin 0 days, under 3).
-- MOB-1 🟡 Watch through the chain (PAY-1 projected ETA D+21, margin 0).
-So three direct dependents turn amber or red, plus one more through the chain. Stale cannot be seeded because Jira sets `updated`; the demo sets "stale days" to 0 in Settings to show it, and unit tests cover it.
+Before the slip every edge is `none`. "Simulate slip" step 1 moves SLIPPLAT-1 from S1 to S3 (ETA D+21). Expected result (asserted by the golden test):
+- SLIPPAY-1 🔴 Critical (D+21 is after release D+18; also after its D+14 ETA).
+- SLIPPAY-3 🟠 High (D+21 after due D+17).
+- SLIPMOB-2 🟡 Watch (margin 0 days, under 3).
+- SLIPMOB-1 🟡 Watch through the chain (SLIPPAY-1 projected ETA D+21, margin 0).
+So three direct dependents turn amber or red, plus one more through the chain (MOB-1 shows "projected ETA (via SLIPPLAT-1)").
+Step 2 (second press) moves SLIPPLAT-1 to S4 (D+28): PAY-1 stays 🔴, PAY-3 stays 🟠, MOB-2 rises to 🟠 High and MOB-1 to 🟠 High, each with a new alert because the blocker ETA changed. "Rewind slip" returns to S1 and clears demo alert state. Stale cannot be seeded because Jira sets `updated`; the demo sets "stale days" to 0 in Settings to show it, and unit tests cover it.
 Seed mechanics (T0 checks each call): `POST /rest/api/3/project` with scrum template, boards via `GET /rest/agile/1.0/board?projectKeyOrId=`, `POST /rest/agile/1.0/sprint`, `POST /rest/api/3/version`, issues via `POST /rest/api/3/issue/bulk`, sprint assignment via `POST /rest/agile/1.0/sprint/{id}/issue`, links via `POST /rest/api/3/issueLink`, project property `slipstream.demo=true` on each created project. Reset deletes only recorded IDs whose project property matches. All seed calls run `asUser` from the admin who clicked, with backoff on 429.
-Demo project keys: Jira project keys cannot contain a hyphen, so `SLIP-DEMO` is impossible as a prefix. I use `SLIPPLAT`, `SLIPPAY`, `SLIPMOB`. **[DECISION: keys]**
+Demo project keys (approved): `SLIPPLAT`, `SLIPPAY`, `SLIPMOB` (a hyphen is not valid in Jira keys). Issue keys in the fixture, golden test and docs are `SLIPPLAT-1` etc. The loader shows only to site admins; `scripts/seed` provides the same data from a token in the environment.
 
 ## 10. Limits and degradation matrix
 | Condition | Behaviour |
@@ -349,13 +353,12 @@ Demo project keys: Jira project keys cannot contain a hyphen, so `SLIP-DEMO` is 
 | Comment post forbidden | Alert log `failed:permission`. UI shows a hint to give the app Add Comments permission. |
 | Event lag (up to ~3 min) | Panel and dashboard compute live on open. |
 
-## 11. Open decisions for you
-1. **Pitch wording**: "within a minute" vs platform delay of up to ~3 minutes. I propose "within minutes".
-2. **Demo project keys**: `SLIPPLAT/SLIPPAY/SLIPMOB` instead of PLAT/PAY/MOB.
-3. **Quiet period**: I propose a per-dependent cooldown (default 60 min) with one digest comment, not quiet hours.
-4. **Projected ETA** in chains (section 5).
-5. **Explain risk**: deterministic text plus `rovo.open()`; no Forge LLM API.
-6. **Dashboard module**: `jira:globalPage`, because the data spans projects.
-7. **Panel visibility**: accept the one-time "Show for all work items" step (finding 6).
-8. **Demo scopes**: keep `manage:jira-project` and sprint write scopes for the in-app seed, or ship the seed as a script.
-9. **Prerequisites from you**: `forge login`, `forge register`, a Jira Cloud dev site with Jira Software, and contributor access to the app for the optional TWG persisted query.
+## 11. Decisions (all approved)
+1. Pitch says "within minutes". The demo never waits on trigger delivery (section 6b).
+2. Demo keys `SLIPPLAT`, `SLIPPAY`, `SLIPMOB`, used everywhere.
+3. Cooldown per dependent, default 15 minutes, bypassed by demo actions. Dedupe is never bypassed, so repeated Simulate slip presses step the blocker to a later sprint (S1, S3, S4) and "Rewind slip" resets. This stepping is my addition so that a second press still alerts honestly.
+4. Projected ETA, shown as "projected ETA (via KEY)", with cycle guard and depth 3.
+5. "Explain risk" = deterministic text plus `rovo.open()` when `rovo.isEnabled()`. Agent and actions still ship for the Agents bonus.
+6. Seed scopes kept, admin-only loader, README scope table, `scripts/seed` fallback.
+7. Pin-panel step goes in the README (with screenshot) and a dashboard "Getting started" card.
+8. Waiting on you: confirm the app ID and the dev site (Day 1 starts then).
