@@ -16,7 +16,7 @@ Read on developer.atlassian.com. "Verified" means I read the page. Items marked 
 | 8 | Backend cannot call Rovo; `rovo.open()` and `rovo.isEnabled()` exist in `@forge/bridge` ([rovo bridge](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/rovo/)). | "Explain risk" = deterministic explanation (always) plus "Ask Slipstream agent" via `rovo.open()` when `isEnabled()`. No backend LLM. Zero credits in the core path. Forge LLM API is out unless you approve. |
 | 9 | `rovo:action` inputs are only `string, integer, number, boolean`; inputs come from an LLM and "should never be used for authorization"; `GET` actions are the safe ones ([action](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/)). | `list-at-risk-dependencies` takes flat string/integer inputs. All three actions are GET and read-only. Input validation returns `{ok:false}` instead of throwing. |
 | 10 | `rovo:mcp`: max one module, max 50 tools, `app.rovo` required (tag ≤ 8, description ≤ 100, keywords total ≤ 50 chars) from 5 Jan 2027. External exposure is off until an admin enables it under Connected apps; endpoint `https://mcp.atlassian.com/forge/<appId>` ([rovo:mcp](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/), [manifest](https://developer.atlassian.com/platform/forge/manifest-reference/)). | Matches the prompt. Added to manifest on day 10 as planned. |
-| 11 | Scheduled triggers: `fiveMinute/hour/day/week`, max 5 per app, no user context, no retry on error, duplicate invocations possible, `timeoutSeconds` up to 900 ([scheduled trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/scheduled-trigger/)). | Daily recompute plus an hourly "flush deferred alerts" trigger. Both idempotent. Progress checkpointed in storage. |
+| 11 | Scheduled triggers: `fiveMinute/hour/day/week`, max 5 per app, no user context, no retry on error, duplicate invocations possible, `timeoutSeconds` up to 900 ([scheduled trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/scheduled-trigger/)). | One daily recompute trigger (idempotent). No hourly trigger. Progress checkpointed in storage. |
 | 12 | Trigger `filter` supports `ignoreSelf` and `expression`; changelog items give `from/to` and `fromString/toString` for status, fixVersions, duedate ([events](https://developer.atlassian.com/platform/forge/events-reference/jira/)). Link events: `avi:jira:created:issuelink`, `avi:jira:deleted:issuelink` with `sourceIssueId`, `destinationIssueId`, `issueLinkType`. | Field filtering is done in code (reliable) and optionally also in the manifest `expression` once T0 confirms syntax. `ignoreSelf` probably covers only `asApp` writes (a community thread on avoiding loops works around it by writing `asApp`; I could not open it to confirm). Our asUser writes are therefore treated as non-self events and must be safe either way. Link changes may not emit `avi:jira:updated:issue`, so the link events are subscribed explicitly (they exist in the docs) and the daily recompute is the safety net. Sprint events are not used. A reported `COMPLEXITY: Expression is too complex` deploy error means the filter expression must stay trivial; field filtering stays in code. The payload has `timestamp` and an optional `webhookTraceValue` (sent as `X-Atlassian-Webhook-Trace`), useful for correlating our own writes. |
 | 13 | Async events: `Queue.push` with `delayInSeconds` (up to 15 min), consumer up to 900 s, 50 events per push ([async events](https://developer.atlassian.com/platform/forge/runtime-reference/async-events-api/)). | Used for debounce and to keep the trigger handler fast. |
 | 14 | Storage: values ≤ 240 KiB; 20 entities, 7 indexes each; named indexes have `partition` and one `range` attribute; indexing runs on deploy and blocks installs until ACTIVE ([custom entities](https://developer.atlassian.com/platform/forge/storage-reference/entities-manifest/), [limits](https://developer.atlassian.com/platform/forge/limits-kvs-ce/)). | Entity set below. Entity and index deletion is not allowed after deploy, so the schema is finalized on day 3 before any shared deployment. |
@@ -34,7 +34,6 @@ flowchart LR
     E2[avi:jira:created/deleted:issuelink]
     E3[avi:jira:deleted:issue]
     S1[scheduled: daily recompute]
-    S2[scheduled: hourly flush]
   end
   E1 & E2 & E3 --> T[trigger handler: filter fields, set debounce token, push to queue]
   T --> Q[(queue: analyze, delay 20s)]
@@ -64,7 +63,6 @@ Principle: `triggers/`, `resolvers/` and `rovo/` are thin wrappers over the same
 | `trigger` | `slip-events` | `onJiraEvent` | events: `avi:jira:updated:issue`, `avi:jira:deleted:issue`, `avi:jira:created:issuelink`, `avi:jira:deleted:issuelink` |
 | `consumer` | `analyze-consumer` | `analyzeConsumer` (timeout 120 s) | queue `analyze` |
 | `scheduledTrigger` | `daily-recompute` | `dailyRecompute` (timeout 900 s) | `interval: day` |
-| `scheduledTrigger` | `hourly-flush` | `hourlyFlush` (timeout 120 s) | `interval: hour`, sends deferred alerts |
 | `jira:issuePanel` | `dependency-risk-panel` | resource `panel` + resolver | UI Kit (`render: native`) |
 | `jira:globalPage` | `slipstream-dashboard` | resource `dashboard` + resolver | UI Kit |
 | `jira:adminPage` | `slipstream-settings` | resource `settings` + resolver | UI Kit, single page with tabs |
@@ -94,9 +92,6 @@ modules:
     - key: daily-recompute
       function: dailyRecompute
       interval: day
-    - key: hourly-flush
-      function: hourlyFlush
-      interval: hour
   jira:issuePanel:
     - key: dependency-risk-panel
       title: Dependency risk
@@ -167,7 +162,6 @@ modules:
     - { key: onJiraEvent,    handler: index.onJiraEvent }
     - { key: analyzeConsumer, handler: index.analyzeConsumer, timeoutSeconds: 120 }
     - { key: dailyRecompute, handler: index.dailyRecompute, timeoutSeconds: 900 }
-    - { key: hourlyFlush,    handler: index.hourlyFlush, timeoutSeconds: 120 }
     - { key: rovoGetDependencyRisk, handler: index.rovoGetDependencyRisk }
     - { key: rovoListAtRisk,        handler: index.rovoListAtRisk }
     - { key: rovoGetImpactChain,    handler: index.rovoGetImpactChain }
@@ -211,7 +205,7 @@ Custom entities (queryable, indexed). Keys follow `^[a-zA-Z0-9:._\s-#]+$`.
 | `edge` | `{blockerId}:{dependentId}` | blockerKey, dependentKey, blockerId, dependentId, blockerProject, dependentProject, blockerTeam, dependentTeam, teamSource, severity (string), severityRank (int), blockerEta, dependentEta, release, restricted (bool), acceptedEta, lastSlipAt, evaluatedAt, crossTeam (bool) | `by-severity` (partition `crossTeam`, range `severityRank`), `by-blocker` (blockerId), `by-dependent` (dependentId), `by-project` (partition `blockerProject`, range `severityRank`) |
 | `snapshot` | `{issueId}` | key, project, eta, etaSource, statusCategory, sprintIds (any), versionIds (any), updatedAt, teamId, teamName, teamSource, checkedAt | `by-project` (partition `project`) |
 | `slip` | `{issueId}:{field}:{toEta}:{tsBucket}` | issueKey, field, kind, fromEta, toEta, maxSeverity, affectedCount, at (int, epoch s), day | `by-time` (partition `bucket` const "all", range `at`) |
-| `alert` | dedupe key `{blockerId}:{dependentId}:{eta|unknown}:{severity}` | dependentKey, blockerKey, severity, outcome, reason, commentId, at, deliverAfter | `by-time` (partition `bucket`, range `at`), `by-outcome` (partition `outcome`, range `deliverAfter`) |
+| `alert` | dedupe key `{blockerId}:{dependentId}:{eta|unknown}:{severity}` | dependentKey, blockerKey, severity, outcome (`sent`, `failed`, `suppressed:severity`, `suppressed:accepted`, `suppressed:cooldown`), reason, commentId, at, summary (short text, ≤ 200 chars), included (bool, set when listed in a later comment) | `by-time` (partition `bucket`, range `at`), `by-dependent` (partition `dependentKey`, range `at`) |
 
 KVS (simple keys): `settings` (one object, well under 240 KiB), `fieldIds` (sprint and team field IDs), `team-cache:{teamId}` and `user-team:{accountHash}` (TTL timestamps), `debounce:{issueId}` (token), `cursor:daily` (batch checkpoint), `twg:status` (last probe), `demo:state` (created IDs), `accepted:{edgeKey}` is stored on the edge itself.
 
@@ -257,7 +251,7 @@ Rules:
 **Consumer** (`analyzeConsumer`): drop if token is stale → load issue and links (batched `POST /rest/api/3/search/jql` for linked issues, parent fetch in the same batch) → build facts → TeamResolver (cache then fallback) → `resolveEta` → compare with stored snapshot → `detectSlip` → recompute outgoing edges (and incoming edges, to keep the "blocked by" side current) → walk chain → persist in transaction batches (≤ 25 ops) → alert policy → post comments → write alert log.
 **Self-loop control**: the app never writes fields that trigger analysis. Comments do not emit `avi:jira:updated:issue` events (T0 confirms), and the consumer drops events whose actor is the app.
 **Daily recompute**: list issues with configured links in watched projects using JQL (`issueFunction`-free: `issueLinkType in (...)`, T0 confirms JQL), page 50 at a time, push batches of 25 issue IDs to `analyze` with concurrency key; checkpoint `cursor:daily`; stale detection compares `updatedAt` to now; prune old rows.
-**Alert policy** (`alerts/`, pure): input slip + edge before/after + settings + last alert time → `send | defer | suppress(reason)`. Cooldown default is 15 minutes. `bypassCooldown` skips only the cooldown, never dedupe. Hourly flush posts one digest comment per dependent for `deferred` rows whose `deliverAfter` has passed (so a 15-minute cooldown can wait up to an hour for its digest; acceptable, noted in README).
+**Alert policy** (`alerts/`, pure): input slip + edge before/after + settings + last sent time for the dependent + pending cooldown rows → `send(withCarryOver) | suppress(reason)`. Cooldown default is 15 minutes. `bypassCooldown` skips only the cooldown, never dedupe. During cooldown the change is stored as `suppressed:cooldown` with a `summary`. The next alert posted on that dependent after the cooldown carries an "Also changed since last alert" list built from those rows (capped at 5 lines plus "and N more"), then marks them `included`. The daily recompute posts an alert for an edge that is still at risk and has only suppressed rows for its current key, so nothing waits longer than a day. There is no digest job.
 **Comment format**: ADF panel with heading "Slipstream: dependency at risk", a table of old/new ETA, severity text and emoji, blocker link, owner mention, and a footer line "Posted by Slipstream. Change alert settings in Apps > Slipstream". The "Notify blocker owner" comment uses the same builder with different wording.
 **6b. Synchronous demo path**: `analyzeIssue(issueId, { mode: 'sync', bypassCooldown: true })` is the same service function the queue consumer calls. `simulateSlip` resolver: check site-admin, move the issue (Agile `POST /sprint/{id}/issue`) as the user, call `analyzeIssue` (loads about 6 issues, well under the 25 s resolver limit, with a request budget), post comments, return `{ slip, edges, alerts }`, and the UI re-renders from it. When the delayed event arrives, the consumer compares against the already-updated snapshot, finds no slip, and the alert key already exists, so nothing is duplicated. A best-effort `lock:{issueId}` key stops a concurrent consumer from racing the sync path. Seeding is the opposite case (too long for 25 s): it runs in a queue consumer with progress in `demo:state`, then analyses synchronously at the end.
 

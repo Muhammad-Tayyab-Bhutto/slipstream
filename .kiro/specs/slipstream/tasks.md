@@ -7,13 +7,13 @@ Deadline: 22 Dec 2026, 12:00 PT. Day 1 is the day you approve this spec. Tick a 
 - [ ] [U] `forge login`, `forge register` (gives `app.id`), Jira Cloud dev site with Jira Software, and you added as app contributor.
 
 ## Days 1-2: scaffold, trigger, link loading, ETA and slip engine
-- [ ] D1.1 [D] Scaffold repo: `git init`, TypeScript strict, Vitest, ESLint/Prettier, `npm test`, `npm run typecheck`, pinned Forge packages (design finding 16), `.gitignore`, CHANGELOG.md (entry dated after 27 Oct 2026).
+- [x] D1.1 [D] Scaffold repo: `git init`, TypeScript strict, Vitest, ESLint/Prettier, `npm test`, `npm run typecheck`, pinned Forge packages (design finding 16), `.gitignore`, CHANGELOG.md (entry dated after 27 Oct 2026).
 - [ ] D1.2 [D] T0 spike (also: subscribe to `avi:jira:created/deleted:issuelink` and confirm they fire when a link is added in the UI; confirm sprint moves appear in the `avi:jira:updated:issue` changelog; test whether `ignoreSelf` drops our `asUser` and `asApp` writes; count invocations with and without `filter`) on the dev site: deploy a minimal manifest with the trigger, log one real `avi:jira:updated:issue` payload for sprint, due date, fixVersion, status and link changes (record exact changelog `field` names). Check `ignoreSelf` with `asUser` writes, whether our comments emit update events, and the `expression` filter syntax. Write `docs/VERIFIED.md`.
 - [ ] D1.3 [D] T0 Jira REST check: issue fetch fields (sprint objects with `endDate`, `fixVersions.releaseDate`, `parent`, `issuelinks`), `POST /rest/api/3/search/jql` pagination, field discovery (`Sprint`, Team field), granular scope names. Finalize `permissions.scopes`.
-- [ ] D1.4 [T] `engine/types.ts` and `engine/eta.ts`: due date, sprint (active then earliest future, ignore closed), fixVersion earliest, epic, unknown. Cases: all sources, ties, missing dates, closed sprints, epic without dates, parent loop guard.
-- [ ] D1.5 [T] `engine/slip.ts`: `later`, `punt`, `regress`, no-change, unknown→known, known→unknown.
-- [ ] D1.6 [T] `engine/severity.ts`: critical, high, watch (margin, unknown blocker ETA), none, boundaries (margin = N−1, N, 0, negative), dependent without ETA, done issues, configurable N.
-- [ ] D1.7 [T] `engine/chain.ts`: depth 3 limit, cycles (A→B→A, A→B→C→A, self-link), diamonds, projected ETA, team aggregation, unknown propagation. `engine/dedupe.ts`: key stability.
+- [x] D1.4 [T] `engine/types.ts` and `engine/eta.ts`: due date, sprint (active then earliest future, ignore closed), fixVersion earliest, epic, unknown. Cases: all sources, ties, missing dates, closed sprints, epic without dates, parent loop guard.
+- [x] D1.5 [T] `engine/slip.ts`: `later`, `punt`, `regress`, no-change, unknown→known, known→unknown.
+- [x] D1.6 [T] `engine/severity.ts`: critical, high, watch (margin, unknown blocker ETA), none, boundaries (margin = N−1, N, 0, negative), dependent without ETA, done issues, configurable N.
+- [x] D1.7 [T] `engine/chain.ts`: depth 3 limit, cycles (A→B→A, A→B→C→A, self-link), diamonds, projected ETA, team aggregation, unknown propagation. `engine/dedupe.ts`: key stability.
 - [ ] D1.8 `jira/` client: `requestJira` wrapper with retry/backoff/jitter, `Retry-After`, pagination helper, permission errors mapped to typed results. [T] with a fake fetch.
 - [ ] D1.9 `jira/map.ts`: REST issue JSON → `IssueFacts`, including link direction by configured `blockerSide`. [T] using captured payloads from D1.3.
 - [ ] D1.10 `triggers/onJiraEvent.ts`: field filter, debounce token, queue push. [T] filter logic as a pure function.
@@ -27,8 +27,8 @@ Deadline: 22 Dec 2026, 12:00 PT. Day 1 is the day you approve this spec. Tick a 
 - [ ] D3.5 [D] TWG probe service (`echo`, then `atlassianUserInTeams` for the current user) producing `connected | empty-or-no-scope | no-user-context | error`; store in `twg:status`.
 - [ ] D3.6 `triggers/analyzeConsumer.ts`: load, facts, ETA, slip, edges, chain, persist. Idempotent upserts. [T] orchestration with fakes (duplicate event, rapid edits, restricted issue, deleted link).
 - [ ] D3.7 [D] `alerts/` policy (pure, [T]): severity filter, accepted risk, cooldown (default 15 min, `bypassCooldown`), dedupe. Comment composer (ADF with mention; T0 confirm node format) [T] snapshot of output. Check docs once more for any better Forge notification mechanism than an @mention comment; record the result.
-- [ ] D3.8 `hourlyFlush` digest sender. [T]
-- [ ] D3.9 `dailyRecompute` with batching, cursor, stale detection, pruning. [T] cursor resume without double processing.
+- [ ] D3.8 Cooldown carry-over: store `suppressed:cooldown` rows, build "Also changed since last alert" list (cap 5 + "and N more"), mark included. [T]
+- [ ] D3.9 `dailyRecompute` with batching, cursor, stale detection, pruning, and posting alerts that were only suppressed by cooldown. [T] cursor resume without double processing.
 - [ ] D3.10 End-to-end on the dev site by hand: change a sprint, see the edge, slip and comment. Commit and tag `m2`.
 
 ## Days 5-7: issue panel, dashboard, settings, demo seed (F3, F5, F6)
@@ -60,7 +60,7 @@ Deadline: 22 Dec 2026, 12:00 PT. Day 1 is the day you approve this spec. Tick a 
 - [ ] D11.1 Create a new Jira Cloud dev site. Install from the installation link (`forge install` sharing link per current docs). Walk `docs/TESTING.md` end to end. File and fix defects.
 - [ ] D11.2 Verify with a non-admin user and a user without access to some projects.
 - [ ] D11.3 Performance and limits check: 2,000-issue daily run, 25-link panel, log line and egress budgets.
-- [ ] D11.4 README (what it does, screenshots, install link, scope table with a reason per scope, one-time "pin the panel" step with screenshot, post-install setup for TWG scopes, MCP and Rovo, demo walkthrough, bonus mapping, deterministic-first and Rovo-credit principle). `docs/ARCHITECTURE.md` with the Mermaid diagram and limits table. `docs/TWG_SETUP.md`. `docs/TESTING.md`. CHANGELOG.
+- [ ] D11.4 README (what it does, cooldown carry-over behaviour (draft exists), screenshots, install link, scope table with a reason per scope, one-time "pin the panel" step with screenshot, post-install setup for TWG scopes, MCP and Rovo, demo walkthrough, bonus mapping, deterministic-first and Rovo-credit principle). `docs/ARCHITECTURE.md` with the Mermaid diagram and limits table. `docs/TWG_SETUP.md`. `docs/TESTING.md`. CHANGELOG.
 - [ ] D11.5 Screenshots for README and Devpost.
 
 ## Days 13-14: buffer, optional F9, freeze
