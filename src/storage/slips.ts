@@ -93,6 +93,18 @@ export class SlipRepo {
     });
   }
 
+  /** How many slips happened since `sinceSec` (counted up to `cap`). */
+  async countSince(sinceSec: number, cap = 500): Promise<number> {
+    let count = 0;
+    let cursor: string | undefined;
+    do {
+      const page = await this.listSince(sinceSec, Math.min(100, cap - count), cursor);
+      count += page.items.length;
+      cursor = page.nextCursor;
+    } while (cursor && count < cap);
+    return count;
+  }
+
   async latestForIssue(issueId: string): Promise<SlipRecord | undefined> {
     const page = await this.port.query<SlipRecord>({
       entity: ENTITY.slip,

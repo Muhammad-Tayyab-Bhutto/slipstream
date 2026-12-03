@@ -44,7 +44,10 @@ export function rawIssue(
         releaseDate: v.releaseDate,
       })),
       issuelinks: extra.links ?? [],
-      assignee: extra.assignee ? { accountId: extra.assignee } : null,
+      assignee: extra.assignee
+        ? { accountId: extra.assignee, displayName: `Name of ${extra.assignee}` }
+        : null,
+      reporter: { accountId: `reporter-${facts.key}` },
       customfield_10001: extra.team ?? undefined,
       parent: extra.parent ? { id: extra.parent.id, key: extra.parent.key } : undefined,
       updated: '2026-12-09T09:00:00.000+0000',

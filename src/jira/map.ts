@@ -35,6 +35,8 @@ export interface MappedIssue {
   facts: IssueFacts;
   summary: string;
   assigneeAccountId?: string;
+  /** Display name, for the UI only. Never logged. */
+  assigneeName?: string;
   reporterAccountId?: string;
   team?: { id?: string; name: string };
   /** Parent (epic) reference. Its dates need a second fetch, then `attachParent`. */
@@ -160,6 +162,7 @@ export function mapIssue(raw: unknown, ctx: MapContext): MappedIssue | undefined
     facts,
     summary: str(fields.summary) ?? key,
     assigneeAccountId: isObj(fields.assignee) ? str(fields.assignee.accountId) : undefined,
+    assigneeName: isObj(fields.assignee) ? str(fields.assignee.displayName) : undefined,
     reporterAccountId: isObj(fields.reporter) ? str(fields.reporter.accountId) : undefined,
     team,
     parentRef: parentId && parentKey ? { id: parentId, key: parentKey } : undefined,

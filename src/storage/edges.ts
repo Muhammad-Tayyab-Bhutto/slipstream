@@ -116,6 +116,21 @@ export class EdgeRepo {
     });
   }
 
+  /** Cross-team edges at or above `minRank`, worst first, read in pages up to `cap` rows. */
+  worstFirst(minRank: number, cap = 500): Promise<Paged<EdgeRecord>> {
+    return queryAll<EdgeRecord>(
+      this.port,
+      {
+        entity: ENTITY.edge,
+        index: 'by-severity',
+        partition: [true],
+        range: { op: 'gte', value: minRank },
+        sort: 'DESC',
+      },
+      cap,
+    );
+  }
+
   /** Edges where `project` is the blocker's or the dependent's project, worst first. */
   queryByProject(
     project: string,
