@@ -133,6 +133,27 @@ export class EdgeRepo {
     });
   }
 
+  /** Edges whose blocker has gone quiet for the configured number of days, worst first. */
+  queryStale(q: { limit?: number; cursor?: string } = {}) {
+    return this.port.query<EdgeRecord>({
+      entity: ENTITY.edge,
+      index: 'by-stale',
+      partition: [true],
+      sort: 'DESC',
+      limit: q.limit ?? 25,
+      cursor: q.cursor,
+    });
+  }
+
+  async countStale(cap = 2000): Promise<{ count: number; truncated: boolean }> {
+    const page = await queryAll<EdgeRecord>(
+      this.port,
+      { entity: ENTITY.edge, index: 'by-stale', partition: [true] },
+      cap,
+    );
+    return { count: page.items.length, truncated: page.truncated };
+  }
+
   /** Counters for the dashboard. `no-eta` is counted on its own and never added to `watch`. */
   async countBySeverity(crossTeam = true, capPerSeverity = 2000): Promise<SeverityCounts> {
     const counts: SeverityCounts = { critical: 0, high: 0, watch: 0, noEta: 0, truncated: false };

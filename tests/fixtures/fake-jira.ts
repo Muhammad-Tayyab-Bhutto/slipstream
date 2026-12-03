@@ -62,6 +62,12 @@ export interface FakeJira extends JiraClient {
   /** Fail the next calls with this error (n calls). */
   failNext(error: JiraError, n?: number): void;
   log: string[];
+  /** Comments posted through POST /issue/{id}/comment. */
+  comments: { issueId: string; body: unknown }[];
+  /** Fail the next comment posts with this error. */
+  failComments(error: JiraError, n?: number): void;
+  /** Every JQL string searched, in order. */
+  searches: string[];
   /** Canned GET responses for other paths (fields, serverInfo). */
   routes: Map<string, unknown>;
   setLinks(edges: Edge[], keys: Map<string, string>, type?: string): void;
@@ -73,6 +79,9 @@ export function createFakeJira(): FakeJira {
   const hidden = new Set<string>();
   const log: string[] = [];
   const routes = new Map<string, unknown>();
+  const comments: { issueId: string; body: unknown }[] = [];
+  const searches: string[] = [];
+  let commentFailures: { error: JiraError; n: number } | undefined;
   let failures: { error: JiraError; n: number } | undefined;
   let requests = 0;
 
@@ -92,6 +101,17 @@ export function createFakeJira(): FakeJira {
       failures.n--;
       return { ok: false, error: failures.error };
     }
+    const commentMatch = /^\/rest\/api\/3\/issue\/([^/?]+)\/comment$/.exec(path);
+    if (commentMatch && options.method === 'POST') {
+      if (commentFailures && commentFailures.n > 0) {
+        commentFailures.n--;
+        return { ok: false, error: commentFailures.error };
+      }
+      const target = find(decodeURIComponent(commentMatch[1] as string));
+      if (!target) return err('not-found', 404);
+      comments.push({ issueId: target.id, body: (options.body as { body: unknown }).body });
+      return { ok: true, status: 201, data: { id: `c${comments.length}` } as T };
+    }
     const route = routes.get(path.split('?')[0] ?? path);
     if (route !== undefined && (options.method ?? 'GET') === 'GET')
       return { ok: true, status: 200, data: structuredClone(route) as T };
@@ -103,7 +123,35 @@ export function createFakeJira(): FakeJira {
         : err('not-found', 404);
     }
     if (path === '/rest/api/3/search/jql' && options.method === 'POST') {
-      const jql = (options.body as { jql: string }).jql;
+      const body = options.body as { jql: string; maxResults?: number; nextPageToken?: string };
+      const jql = body.jql;
+      searches.push(jql);
+      const scoped = /^project in \(([^)]*)\) AND issueLinkType in \(([^)]*)\)/.exec(jql);
+      if (scoped) {
+        const projects = (scoped[1] ?? '').split(',').map((x) => x.trim());
+        const types = (scoped[2] ?? '').split(',').map((x) => x.trim().replace(/^"|"$/g, ''));
+        const all = [...issues.values()].filter(
+          (i) =>
+            !hidden.has(i.id) &&
+            projects.includes((i.fields.project as { key: string }).key) &&
+            (i.fields.issuelinks as { type: { name: string } }[]).some((l) =>
+              types.includes(l.type.name),
+            ),
+        );
+        const size = body.maxResults ?? 50;
+        const from = body.nextPageToken ? Number(body.nextPageToken) : 0;
+        const page = all.slice(from, from + size);
+        const more = from + size < all.length;
+        return {
+          ok: true,
+          status: 200,
+          data: {
+            issues: structuredClone(page),
+            ...(more ? { nextPageToken: String(from + size) } : {}),
+            isLast: !more,
+          } as T,
+        };
+      }
       const m = /^id in \(([^)]*)\)$/.exec(jql);
       if (!m) return err('client', 400);
       const ids = (m[1] ?? '').split(',').map((s) => s.trim());
@@ -117,6 +165,9 @@ export function createFakeJira(): FakeJira {
     issues,
     log,
     routes,
+    searches,
+    comments,
+    failComments: (error, n = 1) => void (commentFailures = { error, n }),
     request,
     get: (path) => request(path),
     post: (path, body, o) => request(path, { ...o, method: 'POST', body }),

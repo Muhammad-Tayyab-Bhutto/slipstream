@@ -41,13 +41,14 @@ export async function ensureFieldIds(
 
   const [fields, info] = await Promise.all([
     jira.get<RawField[]>('/rest/api/3/field'),
-    jira.get<{ serverTimeZone?: string }>('/rest/api/3/serverInfo'),
+    jira.get<{ serverTimeZone?: string; baseUrl?: string }>('/rest/api/3/serverInfo'),
   ]);
   if (!fields.ok && !info.ok) return stored; // keep working with the old values
   const next: FieldIds = {
     ...stored,
     ...(fields.ok && Array.isArray(fields.data) ? pickFields(fields.data) : {}),
     ...(info.ok && info.data.serverTimeZone ? { timeZone: info.data.serverTimeZone } : {}),
+    ...(info.ok && info.data.baseUrl ? { baseUrl: info.data.baseUrl } : {}),
     checkedAt: nowMs,
   };
   await meta.fieldIds.set('', next);

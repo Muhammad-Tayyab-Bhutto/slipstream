@@ -34,6 +34,12 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 - Analysis service (`src/analysis`): neighbourhood loader, analysis with slip detection and change reporting, field discovery.
 - Queue consumer with per-issue lock, busy requeue and contained alert-stage failures. Trigger and consumer modules are wired in the manifest.
 
+### Added (alerts)
+
+- Alert policy (severity filter, accepted risk, cooldown, baseline rule), ADF comment composer, and the outbox (written before the edges, grouped per dependent, backoff retries through the queue).
+- Cooldown carry-over: held changes, one delayed re-evaluation per dependent, "Also changed since last alert".
+- Daily recompute (watched projects only, batches, checkpoint and resume, housekeeping, safety net) and a stale flag on edges.
+
 ### Changed
 
 - Alert cooldown now records suppressed changes and lists them as "Also changed since last alert" in the next alert. The hourly digest trigger was removed.

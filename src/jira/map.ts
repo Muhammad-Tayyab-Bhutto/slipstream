@@ -35,6 +35,7 @@ export interface MappedIssue {
   facts: IssueFacts;
   summary: string;
   assigneeAccountId?: string;
+  reporterAccountId?: string;
   team?: { id?: string; name: string };
   /** Parent (epic) reference. Its dates need a second fetch, then `attachParent`. */
   parentRef?: { id: string; key: string };
@@ -57,6 +58,7 @@ export function issueFieldList(ctx: Pick<MapContext, 'sprintFieldId' | 'teamFiel
     'parent',
     'issuelinks',
     'assignee',
+    'reporter',
     'project',
     'updated',
     'resolution',
@@ -158,6 +160,7 @@ export function mapIssue(raw: unknown, ctx: MapContext): MappedIssue | undefined
     facts,
     summary: str(fields.summary) ?? key,
     assigneeAccountId: isObj(fields.assignee) ? str(fields.assignee.accountId) : undefined,
+    reporterAccountId: isObj(fields.reporter) ? str(fields.reporter.accountId) : undefined,
     team,
     parentRef: parentId && parentKey ? { id: parentId, key: parentKey } : undefined,
     links: mapLinks(fields.issuelinks),

@@ -109,6 +109,8 @@ export interface FieldIds {
   timeZone?: string;
   /** Epoch ms of the last discovery, so a missing field is looked for again after a day. */
   checkedAt?: number;
+  /** Site base URL from serverInfo, for links in comments. */
+  baseUrl?: string;
 }
 
 export interface DailyCursor {

@@ -7,7 +7,9 @@ modules:
         - avi:jira:updated:issue
       filter:
         ignoreSelf: true
-        expression: event.changelog != null && event.changelog.items.some(i => i.fieldId == 'duedate' || i.fieldId == 'status' || i.fieldId == 'fixVersions' || i.fieldtype == 'custom')
+        expression: event.changelog != null && event.changelog.items.some(i => i.fieldId
+          == 'duedate' || i.fieldId == 'status' || i.fieldId == 'fixVersions' ||
+          i.fieldtype == 'custom')
         onError: IGNORE_AND_LOG
     - key: issue-link-trigger
       function: onJiraEvent
@@ -44,6 +46,10 @@ modules:
           == 'duedate' || i.fieldId == 'status' || i.fieldId ==
           'customfield_10020' || i.fieldId == 'fixVersions')
         onError: IGNORE_AND_LOG
+  scheduledTrigger:
+    - key: daily-recompute
+      function: dailyRecompute
+      interval: day
   consumer:
     - key: analyze-consumer
       queue: analyze
@@ -68,6 +74,9 @@ modules:
   function:
     - key: onJiraEvent
       handler: index.onJiraEvent
+    - key: dailyRecompute
+      handler: index.dailyRecompute
+      timeoutSeconds: 900
     - key: analyzeConsumer
       handler: index.analyzeConsumer
       timeoutSeconds: 120
@@ -157,6 +166,8 @@ app:
             type: string
           lastSlipTo:
             type: string
+          stale:
+            type: boolean
         indexes:
           - name: by-severity
             partition:
@@ -177,6 +188,11 @@ app:
           - name: by-dependent-project
             partition:
               - dependentProject
+            range:
+              - severityRank
+          - name: by-stale
+            partition:
+              - stale
             range:
               - severityRank
       - name: snapshot
@@ -282,6 +298,22 @@ app:
             type: boolean
           bucket:
             type: string
+          blockerEta:
+            type: string
+          dependentEta:
+            type: string
+          fromEta:
+            type: string
+          prevSeverity:
+            type: string
+          change:
+            type: string
+          release:
+            type: string
+          projectedVia:
+            type: string
+          nextAttemptAt:
+            type: integer
         indexes:
           - name: by-time
             partition:

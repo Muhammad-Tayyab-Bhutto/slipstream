@@ -461,6 +461,13 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
         report({ first: await onJiraEvent(event), second: await onJiraEvent(event) });
         break;
       }
+      case 'comments': {
+        const r = await client.get<{ comments: { id: string; body: unknown }[] }>(jiraPath`/rest/api/3/issue/${one(q, 'key')}/comment`);
+        if (!r.ok) { report(r); break; }
+        const flatten = (n: unknown): string => (Array.isArray(n) ? n.map(flatten).join('') : n && typeof n === 'object' ? ((n as { type?: string; text?: string; attrs?: { id?: string } }).type === 'mention' ? '@mention ' : '') + ((n as { text?: string }).text ?? '') + flatten((n as { content?: unknown }).content) + ((n as { type?: string }).type === 'paragraph' ? ' | ' : '') : '');
+        report(r.data.comments.slice(-3).map((c) => ({ id: c.id, text: flatten(c.body).slice(0, 700) })));
+        break;
+      }
       case 'kvs':
         report(await kvsProbe());
         break;

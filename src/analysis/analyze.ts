@@ -4,6 +4,7 @@ import {
   evaluateAll,
   isAtRisk,
   isCrossTeam,
+  isStale,
   maxSeverity,
   resolveReleaseDate,
   severityRank,
@@ -36,9 +37,25 @@ export interface AnalysisDeps {
   /** True when a signed-in user is running this (so Teamwork Graph may be used). Default false. */
   userContext?: boolean;
   logger?: Logger;
+  /**
+   * Runs after the changes are known and before any edge is written. The alert stage writes its
+   * outbox rows here, so a crash after this point can repeat work but never lose an alert.
+   */
+  beforeWrite?: (info: {
+    changes: EdgeChange[];
+    trigger: AlertTrigger;
+    slip?: SlipEvent;
+    issues: Map<string, MappedIssue>;
+  }) => Promise<void>;
+  /** Demo actions skip the alert cooldown. */
+  bypassCooldown?: boolean;
 }
 
+export type AlertTrigger = 'slip' | 'link-created' | 'refresh';
+
 export interface AnalyzeOptions {
+  /** What started this analysis. Default: `slip` when a slip is found, else `refresh`. */
+  trigger?: AlertTrigger;
   /** Compare against the stored snapshot and record a slip. False when the issue only needs its edges refreshed. */
   detectSlip: boolean;
 }
@@ -236,6 +253,7 @@ export async function analyzeIssue(
       lastSlipFrom: slipHere ? slip.fromEta : undefined,
       lastSlipTo: slipHere ? slip.toEta : undefined,
       evaluatedAt: nowSec,
+      stale: isStale(blocker.facts, new Date(nowMs), settings.staleDays),
       projectedVia: r.blockerProjectedVia,
       missingEtaKey: r.missingEtaKey,
       reason: r.reason,
@@ -256,6 +274,7 @@ export async function analyzeIssue(
       severityRank: severityRank('none'),
       restricted: true,
       crossTeam: true,
+      stale: false,
       evaluatedAt: nowSec,
       linkType: r.linkType,
     });
@@ -273,6 +292,14 @@ export async function analyzeIssue(
       changes.push({ key, kind: 'severity', before: old, after: rec });
     else if (old.blockerEta !== rec.blockerEta)
       changes.push({ key, kind: 'eta', before: old, after: rec });
+  }
+  if (deps.beforeWrite) {
+    await deps.beforeWrite({
+      changes,
+      trigger: options.trigger ?? (slip ? 'slip' : 'refresh'),
+      slip,
+      issues: hood.issues,
+    });
   }
   const failed = await repos.edges.upsertMany(records);
 

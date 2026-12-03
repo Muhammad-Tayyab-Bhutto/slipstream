@@ -7,9 +7,22 @@ import { batchDeleteAll, queryAll } from './ports';
 import type { StoragePort } from './ports';
 
 /** After this many failed posts the alert is no longer retried. */
-export const MAX_ALERT_ATTEMPTS = 3;
+export const MAX_ALERT_ATTEMPTS = 5;
+/** Seconds to wait before attempt n+1 (index n-1): 30 s, 2 min, 10 min, 30 min, 2 h. */
+export const BACKOFF_SECONDS = [30, 120, 600, 1800, 7200] as const;
 /** A `pending` claim older than this is considered abandoned (crashed invocation). */
 export const CLAIM_STALE_SECONDS = 120;
+
+/** What an outbox row carries so the comment can be written later. */
+export interface OutboxPayload {
+  change: 'new' | 'severity' | 'eta';
+  blockerEta?: string;
+  dependentEta?: string;
+  fromEta?: string;
+  prevSeverity?: Severity;
+  release?: string;
+  projectedVia?: string;
+}
 
 export interface AlertBase {
   dependentId: string;
@@ -101,6 +114,96 @@ export class AlertRepo {
     };
     await this.port.set(REF(key), taken);
     return { claimed: true, record: taken };
+  }
+
+  /**
+   * Put an alert in the outbox (outcome `queued`). A key that is already sent, queued or being
+   * posted is left alone. Earlier suppressed or resolved rows for the same key are upgraded.
+   */
+  async enqueue(
+    key: string,
+    base: AlertBase,
+    payload: OutboxPayload,
+    nowMs: number,
+    summary?: string,
+  ): Promise<'queued' | 'exists'> {
+    const row = fresh(
+      base,
+      'queued',
+      nowMs,
+      compact({
+        ...payload,
+        summary: summary?.slice(0, 200),
+        nextAttemptAt: toEpochSeconds(nowMs),
+      }),
+    );
+    if (await this.port.set(REF(key), row, { ifAbsent: true })) return 'queued';
+    const existing = await this.get(key);
+    if (!existing) return 'exists';
+    const upgradable: AlertOutcome[] = ['suppressed:cooldown', 'suppressed:severity', 'resolved'];
+    if (!upgradable.includes(existing.outcome)) return 'exists';
+    await this.port.set(REF(key), { ...row, at: existing.at, attempts: existing.attempts });
+    return 'queued';
+  }
+
+  /** Rows ready to post: queued and due, plus rows stuck in `pending` after a crash. Oldest first. */
+  async due(nowMs: number, limit = 50): Promise<{ key: string; value: AlertRecord }[]> {
+    const nowSec = toEpochSeconds(nowMs);
+    const queued = await this.port.query<AlertRecord>({
+      entity: ENTITY.alert,
+      index: 'by-outcome',
+      partition: ['queued'],
+      limit: 100,
+    });
+    const stuck = await this.port.query<AlertRecord>({
+      entity: ENTITY.alert,
+      index: 'by-outcome',
+      partition: ['pending'],
+      limit: 50,
+    });
+    return [
+      ...queued.items.filter((r) => (r.value.nextAttemptAt ?? 0) <= nowSec),
+      ...stuck.items.filter((r) => nowSec - r.value.updatedAt >= CLAIM_STALE_SECONDS),
+    ].slice(0, limit);
+  }
+
+  /** Earliest time (epoch seconds) a queued row becomes due again, if any are waiting. */
+  async nextDueAt(): Promise<number | undefined> {
+    const queued = await this.port.query<AlertRecord>({
+      entity: ENTITY.alert,
+      index: 'by-outcome',
+      partition: ['queued'],
+      limit: 100,
+    });
+    const times = queued.items.map((r) => r.value.nextAttemptAt ?? 0);
+    return times.length ? Math.min(...times) : undefined;
+  }
+
+  /** A post failed: back to the outbox with a delay, or give up after MAX_ALERT_ATTEMPTS. Returns the final outcome. */
+  async markRetry(key: string, reason: string, nowMs: number): Promise<'queued' | 'failed'> {
+    const existing = await this.get(key);
+    if (!existing || existing.outcome === 'sent') return 'failed';
+    const nowSec = toEpochSeconds(nowMs);
+    if (existing.attempts >= MAX_ALERT_ATTEMPTS) {
+      await this.port.set(REF(key), {
+        ...existing,
+        outcome: 'failed',
+        reason: reason.slice(0, 100),
+        updatedAt: nowSec,
+      });
+      return 'failed';
+    }
+    const wait =
+      BACKOFF_SECONDS[Math.min(existing.attempts, BACKOFF_SECONDS.length) - 1] ??
+      BACKOFF_SECONDS[BACKOFF_SECONDS.length - 1]!;
+    await this.port.set(REF(key), {
+      ...existing,
+      outcome: 'queued',
+      reason: reason.slice(0, 100),
+      updatedAt: nowSec,
+      nextAttemptAt: nowSec + wait,
+    });
+    return 'queued';
   }
 
   async markSent(key: string, commentId: string | undefined, nowMs: number): Promise<void> {

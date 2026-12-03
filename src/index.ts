@@ -1,5 +1,5 @@
 // Production handlers first; the spike handlers below are removed before the final build (task S2).
-export { onJiraEvent, analyzeConsumer } from './triggers/wire';
+export { onJiraEvent, analyzeConsumer, dailyRecompute } from './triggers/wire';
 
 export { spikeEvent, spikeEventExpr, spikeEventIgnoreSelf } from './spike/events';
 export { spikeProbe } from './spike/probe';

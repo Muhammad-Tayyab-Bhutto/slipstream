@@ -26,6 +26,8 @@ export interface EdgeRecord {
   /** Blocker ETA before and after the latest slip, for "slipped from X to Y". */
   lastSlipFrom?: string;
   lastSlipTo?: string;
+  /** The blocker is unresolved and has not been updated for `staleDays` days. */
+  stale?: boolean;
   /** Jira link type name that produced this edge. */
   linkType?: string;
   /** Epoch seconds. */
@@ -71,6 +73,7 @@ export interface SlipRecord {
 }
 
 export type AlertOutcome =
+  | 'queued'
   | 'pending'
   | 'sent'
   | 'failed'
@@ -98,6 +101,17 @@ export interface AlertRecord {
   summary?: string;
   included: boolean;
   bucket: string;
+  /** Outbox payload: what the comment needs once it is posted (possibly after retries). */
+  blockerEta?: string;
+  dependentEta?: string;
+  /** Blocker ETA before this change. */
+  fromEta?: string;
+  prevSeverity?: Severity;
+  change?: 'new' | 'severity' | 'eta';
+  release?: string;
+  projectedVia?: string;
+  /** Epoch seconds before which a queued row is not retried. */
+  nextAttemptAt?: number;
 }
 
 /** Remove undefined values; Forge entities reject null and need absent optional attributes omitted. */

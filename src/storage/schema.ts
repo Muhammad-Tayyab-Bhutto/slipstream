@@ -59,6 +59,7 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
       linkType: 'string',
       lastSlipFrom: 'string',
       lastSlipTo: 'string',
+      stale: 'boolean',
     },
     indexes: [
       { name: 'by-severity', partition: ['crossTeam'], range: ['severityRank'] },
@@ -66,6 +67,7 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
       { name: 'by-dependent', range: ['dependentId'] },
       { name: 'by-project', partition: ['blockerProject'], range: ['severityRank'] },
       { name: 'by-dependent-project', partition: ['dependentProject'], range: ['severityRank'] },
+      { name: 'by-stale', partition: ['stale'], range: ['severityRank'] },
     ],
   },
   snapshot: {
@@ -127,6 +129,14 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
       summary: 'string',
       included: 'boolean',
       bucket: 'string',
+      blockerEta: 'string',
+      dependentEta: 'string',
+      fromEta: 'string',
+      prevSeverity: 'string',
+      change: 'string',
+      release: 'string',
+      projectedVia: 'string',
+      nextAttemptAt: 'integer',
     },
     indexes: [
       { name: 'by-time', partition: ['bucket'], range: ['at'] },
