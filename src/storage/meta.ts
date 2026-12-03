@@ -131,11 +131,11 @@ export interface DemoState {
 
 const HOUR = 3_600_000;
 
-/** Debounce tokens, locks, markers and caches. Every expiry is explicit (see ExpiringFamily). */
+/** Analysis scheduling markers, locks, markers and caches. Every expiry is explicit (see ExpiringFamily). */
 export class MetaRepo {
   readonly teamCache: ExpiringFamily<CachedTeam>;
   readonly userTeamCache: ExpiringFamily<CachedTeam>;
-  private readonly debounce: ExpiringFamily<{ token: string }>;
+  private readonly scheduled: ExpiringFamily<{ at: number }>;
   private readonly locks: ExpiringFamily<{ at: number }>;
   private readonly reeval: ExpiringFamily<{ firesAtMs: number }>;
   readonly twgStatus: ExpiringFamily<TwgStatus>;
@@ -146,7 +146,7 @@ export class MetaRepo {
   constructor(port: StoragePort) {
     this.teamCache = new ExpiringFamily(port, 'team-cache:', 24 * HOUR);
     this.userTeamCache = new ExpiringFamily(port, 'user-team:', 24 * HOUR);
-    this.debounce = new ExpiringFamily(port, 'debounce:', 10 * 60_000);
+    this.scheduled = new ExpiringFamily(port, 'scheduled:', 2 * 60_000);
     this.locks = new ExpiringFamily(port, 'lock:', 60_000);
     this.reeval = new ExpiringFamily(port, 'reeval:', 2 * HOUR);
     this.twgStatus = new ExpiringFamily(port, 'twg:status', HOUR);
@@ -155,13 +155,18 @@ export class MetaRepo {
     this.demo = new KvFamily(port, 'demo:state');
   }
 
-  /** Record the latest event token for an issue. Only the consumer holding the newest token proceeds. */
-  touchDebounce(issueId: string, token: string, nowMs: number): Promise<void> {
-    return this.debounce.set(issueId, { token }, nowMs);
+  /**
+   * Coalesce rapid edits: the first event for an issue schedules one delayed analysis and sets this
+   * marker; further events inside the window find it and schedule nothing. The analysis reads the
+   * latest state when it runs. Returns true when the caller should schedule. The marker expires on
+   * its own after two minutes, so a lost queue event cannot block the issue for long.
+   */
+  scheduleOnce(issueId: string, nowMs: number): Promise<boolean> {
+    return this.scheduled.acquire(issueId, { at: nowMs }, nowMs, 'scheduler');
   }
-  async isLatestDebounce(issueId: string, token: string, nowMs: number): Promise<boolean> {
-    const current = await this.debounce.get(issueId, nowMs);
-    return current === undefined || current.token === token;
+  /** Called by the analysis when it starts, so edits made while it runs schedule a fresh one. */
+  clearScheduled(issueId: string): Promise<void> {
+    return this.scheduled.delete(issueId);
   }
 
   /** Best-effort mutual exclusion for an issue. Returns a token to pass to releaseLock, or undefined. */

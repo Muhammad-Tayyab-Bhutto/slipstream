@@ -1,13 +1,8 @@
 import { AT_RISK_SEVERITIES } from '../engine';
-import type { AtRiskSeverity } from '../engine';
+import type { AtRiskSeverity, LinkTypeConfig } from '../engine';
 import type { StoragePort } from './ports';
 
-export interface LinkTypeSetting {
-  /** Jira issue link type name, for example "Blocks". */
-  name: string;
-  /** Which side of the link is the blocker. For "Blocks", the outward issue blocks the inward one. */
-  blockerSide: 'outward' | 'inward';
-}
+export type LinkTypeSetting = LinkTypeConfig;
 
 export interface Settings {
   /** Project keys to watch. Empty means every project the app can see. */

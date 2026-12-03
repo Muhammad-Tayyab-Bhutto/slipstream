@@ -85,7 +85,8 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
       issueUpdatedAt: 'string',
       checkedAt: 'integer',
     },
-    indexes: [{ name: 'by-project', partition: ['project'] }],
+    // forge lint requires every named index to have a range attribute, so the issue key is the range.
+    indexes: [{ name: 'by-project', partition: ['project'], range: ['issueKey'] }],
   },
   slip: {
     name: 'slip',

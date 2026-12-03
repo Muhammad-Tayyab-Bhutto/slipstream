@@ -56,6 +56,17 @@ export interface Config {
 
 export const DEFAULT_CONFIG: Config = { watchMarginDays: 3, staleDays: 10 };
 
+/** A Jira issue link type that counts as a dependency. */
+export interface LinkTypeConfig {
+  /** Jira issue link type name, for example "Blocks". */
+  name: string;
+  /**
+   * Which side of the link is the blocker. Jira stores a link as "source <outward text> destination".
+   * For "Blocks" (outward "blocks"), the source blocks the destination, so the outward side is the blocker.
+   */
+  blockerSide: 'outward' | 'inward';
+}
+
 export interface TeamRef {
   id?: string;
   name: string;

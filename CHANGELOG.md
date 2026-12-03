@@ -20,7 +20,17 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 
 - A dependent without an ETA, whose blocker has one, is also `no-eta` (names the dependent). Both sides unknown stays `none`.
 
+### Added (live spike, December 2026)
+
+- Mapper from Jira REST issue JSON to engine facts, with sprint instants converted to the site time zone; link direction for issue payloads and link events.
+- Event planner and trigger handler: relevant-field filter, watched-project filter, coalescing of rapid edits, queue push.
+- Watch-scoped search: queries never leave the projects chosen in settings.
+- `@forge/kvs` adapter, verified against real entities with a 24-check self-test.
+- Entity schema synced into `manifest.yml` by `scripts/sync-entities.mjs`, with a drift test.
+
 ### Changed
 
 - Alert cooldown now records suppressed changes and lists them as "Also changed since last alert" in the next alert. The hourly digest trigger was removed.
 - Cooldown re-evaluation now uses a delayed queue event (max 15 minutes per hop). The daily recompute is only the safety net.
+- Locks, scheduling markers and caches store their own expiry (Forge TTL is lazy). Watched projects default to none.
+- Jira client treats an empty 2xx body as success (POST /issueLink).

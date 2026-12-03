@@ -35,7 +35,7 @@ flowchart LR
     E3[avi:jira:deleted:issue]
     S1[scheduled: daily recompute]
   end
-  E1 & E2 & E3 --> T[trigger handler: filter fields, set debounce token, push to queue]
+  E1 & E2 & E3 --> T[trigger handler: filter fields, coalesce, push to queue]
   T --> Q[(queue: analyze, delay 20s)]
   S1 -->|batches + cursor| Q
   Q --> C[consumer: analyze issue]
@@ -176,10 +176,10 @@ permissions:
     - read:jira-work
     - write:jira-work            # comments, demo seed
     - read:jira-user
-    - manage:jira-project        # demo seed only (asUser, admin)
-    - read:sprint:jira-software  # T0: names
-    - write:sprint:jira-software # demo seed
-    - read:board-scope:jira-software
+    - manage:jira-project        # demo seed only (asUser, admin): create projects and versions
+    - read:board-scope:jira-software  # demo seed: find a project's board (also needs read:project:jira)
+    - read:project:jira               # demo seed: board lookup
+    - write:sprint:jira-software      # demo seed: create sprints and move issues
     - read:graph:user:atlassian
     - read:graph:team:atlassian
     - read:graph:issue:jira
@@ -207,7 +207,7 @@ Custom entities (queryable, indexed). Keys follow `^[a-zA-Z0-9:._\s-#]+$`.
 | `slip` | `{issueId}:{toEta|unknown}:{kind}:{at}` | issueId, issueKey, kind, fields (any), fromEta, toEta, maxSeverity, severityRank (int), affectedCount (int), at (int, epoch s), bucket (const "all") | `by-time` (partition `bucket`, range `at`), `by-issue` (partition `issueId`, range `at`) |
 | `alert` | dedupe key `{blockerId}:{dependentId}:{eta|unknown}:{severity}` | dependentKey, blockerKey, severity, outcome (`sent`, `failed`, `suppressed:severity`, `suppressed:accepted`, `suppressed:cooldown`), reason, commentId, at, updatedAt, attempts (int), severityRank (int), summary (short text, ≤ 200 chars), included (bool, set when listed in a later comment), bucket (const "all"), dependentId, blockerId | `by-time` (partition `bucket`, range `at`), `by-dependent` (partition `dependentId`, range `at`), `by-outcome` (partition `outcome`, range `at`) |. Outcomes also include `pending` (claimed, not yet posted) and `resolved` (cooldown row whose edge is no longer at risk). Severity rank: none 0, no-eta 1, watch 2, high 3, critical 4.
 
-KVS (simple keys): `settings` (one object, well under 240 KiB), `fieldIds` (sprint and team field IDs), `team-cache:{teamId}` and `user-team:{accountHash}` (TTL timestamps), `debounce:{issueId}` (token), `cursor:daily` (batch checkpoint), `twg:status` (last probe), `demo:state` (created IDs), `accepted:{edgeKey}` is stored on the edge itself.
+KVS (simple keys): `settings` (one object, well under 240 KiB), `fieldIds` (sprint and team field IDs), `team-cache:{teamId}` and `user-team:{accountHash}` (TTL timestamps), `scheduled:{issueId}` (coalescing marker), `lock:{issueId}`, `reeval:{dependentId}` (each stores its own expiry; TTL is cleanup only because Forge TTL is lazy), `cursor:daily` (batch checkpoint), `twg:status` (last probe), `demo:state` (created IDs), `accepted:{edgeKey}` is stored on the edge itself.
 
 Sizing: each edge ~600 B. 5,000 edges is ~3 MB across rows; each row is far under 240 KiB. Dashboard reads use index queries with `limit` + cursor, and filter team/release in memory per page. The daily job prunes slips and alerts older than 30 days.
 
@@ -248,7 +248,7 @@ Rules:
 - **Dedupe**: `alertKey = blockerId:dependentId:{blockerEta|unknown}:{severity}`. A repeated key means no new alert. Accepting a risk stores the blocker ETA on the edge; any other ETA clears it.
 
 ## 6. Pipeline details
-**Trigger handler** (`onJiraEvent`, target < 1 s): filter changelog fields (`duedate`, `fixVersions`, `status`, Sprint field, Link entries, with names confirmed in T0) → write `debounce:{issueId}` token (event time) → `queue.push({ body: { issueId, token }, delayInSeconds: 20 })`. Link events push both endpoints.
+**Trigger handler** (`onJiraEvent`, target < 1 s): filter changelog fields (`duedate`, `fixVersions`, `status`, Sprint field, Link entries, with names confirmed in T0) → `scheduleOnce(issueId)`: the first event for an issue sets a marker and pushes `{ type: 'analyze-issue', issueId }` with `delayInSeconds: 20`; later events inside the window push nothing; the consumer clears the marker when it starts, so edits made while it runs schedule a fresh analysis. Link events push `{ type: 'link-created' | 'link-deleted', edge }` (3 s delay; the source issue of a Blocks link is the blocker); deletes push `{ type: 'issue-deleted' }`. The trigger never calls Jira. Sprint is recognised by the discovered field id, else by `field: "Sprint"`. The updated-issue trigger module uses `ignoreSelf` and the expression `event.changelog != null && event.changelog.items.some(i => i.fieldId == 'duedate' || i.fieldId == 'status' || i.fieldId == 'fixVersions' || i.fieldtype == 'custom')` (the `custom` clause lets the sprint field through without hard-coding its id; the handler narrows it).
 **Consumer** (`analyzeConsumer`): drop if token is stale → load issue and links (batched `POST /rest/api/3/search/jql` for linked issues, parent fetch in the same batch) → build facts → TeamResolver (cache then fallback) → `resolveEta` → compare with stored snapshot → `detectSlip` → recompute outgoing edges (and incoming edges, to keep the "blocked by" side current) → walk chain → persist in transaction batches (≤ 25 ops) → alert policy → post comments → write alert log.
 **Self-loop control**: the app never writes fields that trigger analysis. Comments do not emit `avi:jira:updated:issue` events (T0 confirms), and the consumer drops events whose actor is the app.
 **Daily recompute**: list issues with configured links in watched projects using JQL (`issueFunction`-free: `issueLinkType in (...)`, T0 confirms JQL), page 50 at a time, push batches of 25 issue IDs to `analyze` with concurrency key; checkpoint `cursor:daily`; stale detection compares `updatedAt` to now; prune old rows.

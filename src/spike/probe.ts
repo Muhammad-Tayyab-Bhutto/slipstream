@@ -3,6 +3,8 @@ import { createJiraClient } from '../jira/client';
 import { forgeRequester } from '../jira/forge';
 import { jiraPath, withQuery } from '../jira/path';
 import { log } from './log';
+import { storageSelfTest } from './selftest';
+import { createForgeStorage } from '../storage/forge';
 
 type Query = Record<string, string[]>;
 const one = (q: Query, k: string): string => q[k]?.[0] ?? '';
@@ -333,6 +335,50 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
               }
             : { jql: one(q, 'jql'), error: r.error },
         );
+        break;
+      }
+      case 'selftest':
+        await storageSelfTest();
+        break;
+      case 'slipdebug': {
+        const port = createForgeStorage();
+        const nowSec = Math.floor(Date.now() / 1000);
+        const mkRow = (id: string, extra: Record<string, unknown>) => ({
+          issueId: id,
+          issueKey: 'K-1',
+          kind: 'later',
+          severityRank: 3,
+          affectedCount: 1,
+          at: nowSec,
+          bucket: 'all',
+          ...extra,
+        });
+        const variants: [string, Record<string, unknown>, boolean][] = [
+          ['plain', {}, false],
+          ['ifAbsent', {}, true],
+          ['plain+fields', { fields: ['sprint'] }, false],
+          ['ifAbsent+fields', { fields: ['sprint'] }, true],
+        ];
+        const result: Record<string, unknown> = {};
+        for (const [name, extra, ifAbsent] of variants) {
+          const id = `dbg${nowSec}${name.replace(/\W/g, '')}`;
+          await port.set(
+            { key: `${id}:u:later:${nowSec}`, entity: 'slip' },
+            mkRow(id, extra),
+            ifAbsent ? { ifAbsent: true } : undefined,
+          );
+          const page = await port.query<{ issueId: string }>({
+            entity: 'slip',
+            index: 'by-time',
+            partition: ['all'],
+            range: { op: 'gte', value: nowSec - 5 },
+            sort: 'DESC',
+            limit: 50,
+          });
+          result[name] = page.items.filter((i) => i.value.issueId === id).length;
+          await port.delete({ key: `${id}:u:later:${nowSec}`, entity: 'slip' });
+        }
+        report(result);
         break;
       }
       case 'kvs':

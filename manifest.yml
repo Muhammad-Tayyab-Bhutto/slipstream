@@ -24,7 +24,10 @@ modules:
       events:
         - avi:jira:updated:issue
       filter:
-        expression: event.changelog.items.some(i => i.fieldId == 'duedate' || i.fieldId == 'status' || i.fieldId == 'customfield_10020' || i.fieldId == 'fixVersions')
+        expression: event.changelog != null && event.changelog.items.some(i => i.fieldId
+          == 'duedate' || i.fieldId == 'status' || i.fieldId ==
+          'customfield_10020' || i.fieldId == 'fixVersions')
+        onError: IGNORE_AND_LOG
   webtrigger:
     - key: spike-probe
       function: spikeProbe
@@ -63,13 +66,9 @@ permissions:
     - write:jira-work
     - read:jira-user
     - read:board-scope:jira-software
-    - read:sprint:jira-software
     - write:sprint:jira-software
-    - read:issue-details:jira
-    - read:epic:jira-software
-    - read:project:jira
     - manage:jira-project
-    - read:board-scope.admin:jira-software
+    - read:project:jira
     - read:graph:user:atlassian
     - read:graph:team:atlassian
     - read:graph:issue:jira
@@ -79,3 +78,198 @@ app:
     memoryMB: 512
     architecture: arm64
   id: ari:cloud:ecosystem::app/71a9e2f8-ba82-4617-b060-d89f13a17156
+  storage:
+    entities:
+      - name: edge
+        attributes:
+          blockerId:
+            type: string
+          dependentId:
+            type: string
+          blockerKey:
+            type: string
+          dependentKey:
+            type: string
+          blockerProject:
+            type: string
+          dependentProject:
+            type: string
+          blockerTeam:
+            type: string
+          dependentTeam:
+            type: string
+          teamSource:
+            type: string
+          severity:
+            type: string
+          severityRank:
+            type: integer
+          blockerEta:
+            type: string
+          dependentEta:
+            type: string
+          release:
+            type: string
+          restricted:
+            type: boolean
+          crossTeam:
+            type: boolean
+          acceptedEta:
+            type: string
+          lastSlipAt:
+            type: integer
+          evaluatedAt:
+            type: integer
+          projectedVia:
+            type: string
+          missingEtaKey:
+            type: string
+          reason:
+            type: string
+          linkType:
+            type: string
+          lastSlipFrom:
+            type: string
+          lastSlipTo:
+            type: string
+        indexes:
+          - name: by-severity
+            partition:
+              - crossTeam
+            range:
+              - severityRank
+          - name: by-blocker
+            range:
+              - blockerId
+          - name: by-dependent
+            range:
+              - dependentId
+          - name: by-project
+            partition:
+              - blockerProject
+            range:
+              - severityRank
+          - name: by-dependent-project
+            partition:
+              - dependentProject
+            range:
+              - severityRank
+      - name: snapshot
+        attributes:
+          issueKey:
+            type: string
+          project:
+            type: string
+          eta:
+            type: string
+          etaSource:
+            type: string
+          statusCategory:
+            type: string
+          dueDate:
+            type: string
+          sprintIds:
+            type: any
+          versionIds:
+            type: any
+          teamId:
+            type: string
+          teamName:
+            type: string
+          teamSource:
+            type: string
+          issueUpdatedAt:
+            type: string
+          checkedAt:
+            type: integer
+        indexes:
+          - name: by-project
+            partition:
+              - project
+            range:
+              - issueKey
+      - name: slip
+        attributes:
+          issueId:
+            type: string
+          issueKey:
+            type: string
+          kind:
+            type: string
+          fields:
+            type: any
+          fromEta:
+            type: string
+          toEta:
+            type: string
+          maxSeverity:
+            type: string
+          severityRank:
+            type: integer
+          affectedCount:
+            type: integer
+          at:
+            type: integer
+          bucket:
+            type: string
+        indexes:
+          - name: by-time
+            partition:
+              - bucket
+            range:
+              - at
+          - name: by-issue
+            partition:
+              - issueId
+            range:
+              - at
+      - name: alert
+        attributes:
+          dependentId:
+            type: string
+          dependentKey:
+            type: string
+          blockerId:
+            type: string
+          blockerKey:
+            type: string
+          severity:
+            type: string
+          severityRank:
+            type: integer
+          outcome:
+            type: string
+          reason:
+            type: string
+          commentId:
+            type: string
+          at:
+            type: integer
+          updatedAt:
+            type: integer
+          sentAt:
+            type: integer
+          attempts:
+            type: integer
+          summary:
+            type: string
+          included:
+            type: boolean
+          bucket:
+            type: string
+        indexes:
+          - name: by-time
+            partition:
+              - bucket
+            range:
+              - at
+          - name: by-dependent
+            partition:
+              - dependentId
+            range:
+              - at
+          - name: by-outcome
+            partition:
+              - outcome
+            range:
+              - at

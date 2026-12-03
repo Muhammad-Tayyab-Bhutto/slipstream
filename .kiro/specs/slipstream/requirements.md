@@ -28,13 +28,14 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 7. WHEN the new ETA differs from the stored snapshot ETA in the direction "later", OR the status category moves from in-progress back to to-do, OR sprint/version is removed so the ETA becomes later or unknown, THE SYSTEM SHALL record a slip with timestamp, field changed, old ETA, new ETA and kind (`later`, `regress`, `punt`).
 8. WHEN a slip is recorded, THE SYSTEM SHALL re-evaluate every outgoing edge of the blocker and walk the impact chain to depth 3 with cycle protection.
 9. IF a blocker is resolved (status category done), THEN THE SYSTEM SHALL treat its edges as inactive with severity `none`.
-10. WHEN the same issue receives several events within the debounce window (default 20 s), THE SYSTEM SHALL run one analysis using the latest state.
+10. WHEN the same issue receives several events within the coalescing window (20 s from the first event), THE SYSTEM SHALL run one analysis that reads the latest state.
 11. WHEN the same slip is processed twice (retry, duplicate delivery, daily recompute), THE SYSTEM SHALL NOT create a second slip record or a second alert (idempotency key: edge + blocker ETA + severity).
-12. THE SYSTEM SHALL run a daily scheduled recompute over the configured projects, in batches that checkpoint progress, and SHALL detect stale dependencies.
+12. THE SYSTEM SHALL run a daily scheduled recompute over the watched projects only (never site-wide), in batches that checkpoint progress, and SHALL detect stale dependencies.
 13. IF a scheduled run cannot finish within its time budget, THEN THE SYSTEM SHALL save a cursor and continue on the next invocation, without double-processing.
 14. IF Jira returns 429 or 5xx, THEN THE SYSTEM SHALL retry with exponential backoff and jitter, up to a bounded number of attempts, then log and continue with the next item.
 15. THE SYSTEM SHALL NOT depend on `avi:jira:updated:issue` firing for link changes, nor on Jira Software sprint events. Link changes come from the issue-link events plus the changelog; sprint changes come from the issue changelog; the daily recompute is the safety net for anything missed.
-16. THE SYSTEM SHALL minimise invocations by using the trigger `filter` (`ignoreSelf` and, where the platform accepts it, `expression`) and SHALL return early after the field check.
+16. THE SYSTEM SHALL search, analyse and alert only for the projects chosen in settings. An empty selection means nothing is watched, not everything. An edge is tracked only when both of its projects are watched. Sites can hold thousands of projects and sprints, so no query may be site-wide.
+16a. THE SYSTEM SHALL minimise invocations by using the trigger `filter` (`ignoreSelf` and, where the platform accepts it, `expression`) and SHALL return early after the field check.
 17. IF the app user cannot see a linked issue, THEN THE SYSTEM SHALL record the edge as `restricted` and continue, without failing the analysis.
 
 ## R2. Team and owner context (F2)
@@ -100,7 +101,7 @@ Notation: EARS. "The system" is the Slipstream Forge app. Terms are defined in t
 
 1. THE SYSTEM SHALL provide a Jira admin page (admin only) with: projects to watch, dependency link types (and which side is the blocker), watch margin days (default 3), stale days (default 10), alert severities (critical, high, watch), cooldown minutes, and project team labels.
 2. THE SYSTEM SHALL validate inputs (integers in range, known projects and link types) and show errors beside the field.
-3. THE SYSTEM SHALL default to: all projects the app can see, link type "Blocks" (outward = blocker), severities critical and high, cooldown 15 minutes (per dependent).
+3. THE SYSTEM SHALL default to: no projects watched (the admin picks them; loading the demo data adds the SLIP* projects), link type "Blocks" (outward = blocker), severities critical and high, cooldown 15 minutes (per dependent).
 4. THE SYSTEM SHALL show Teamwork Graph status: `connected`, `no scopes granted or no data`, `no user context`, or `error`, with a retry button and a link to docs/TWG_SETUP.md.
 5. THE SYSTEM SHALL show Rovo status (available or not, from `rovo.isEnabled()`).
 6. THE SYSTEM SHALL provide "Load demo data", "Simulate slip" and "Reset demo data" (R9).

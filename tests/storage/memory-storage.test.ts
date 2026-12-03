@@ -143,14 +143,6 @@ describe('MemoryStorage index queries', () => {
     const s = await seeded();
     await expect(s.query({ ...q, index: 'nope' })).rejects.toMatchObject({ code: 'INDEX' });
     await expect(s.query({ ...q, partition: [] })).rejects.toMatchObject({ code: 'INDEX' });
-    await expect(
-      s.query({
-        entity: 'snapshot',
-        index: 'by-project',
-        partition: ['P'],
-        range: { op: 'eq', value: 1 },
-      }),
-    ).rejects.toMatchObject({ code: 'INDEX' });
   });
 
   it('ignores expired rows when TTL is honoured', async () => {

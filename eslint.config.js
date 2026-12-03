@@ -4,6 +4,10 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   { ignores: ['node_modules/**', 'dist/**', '.forge/**', 'coverage/**', 'slipstream/**'] },
   js.configs.recommended,
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { URL: 'readonly', console: 'readonly' } },
+  },
   ...tseslint.configs.recommended,
   {
     // The engine must stay pure: only relative imports inside src/engine.

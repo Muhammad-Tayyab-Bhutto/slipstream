@@ -3,24 +3,24 @@ import { MetaRepo } from '../../src/storage';
 import { clockedStorage } from './helpers';
 
 describe('MetaRepo (explicit expiry; the fake ignores TTL like live Forge does)', () => {
-  it('debounce: only the newest token proceeds', async () => {
+  it('coalesces rapid edits: only the first event in the window schedules an analysis', async () => {
     const c = clockedStorage();
     const meta = new MetaRepo(c.storage);
-    await meta.touchDebounce('10', 't1', c.now());
-    await meta.touchDebounce('10', 't2', c.now());
-    expect(await meta.isLatestDebounce('10', 't1', c.now())).toBe(false);
-    expect(await meta.isLatestDebounce('10', 't2', c.now())).toBe(true);
-    expect(await meta.isLatestDebounce('11', 'x', c.now())).toBe(true);
+    expect(await meta.scheduleOnce('10', c.now())).toBe(true);
+    expect(await meta.scheduleOnce('10', c.now())).toBe(false);
+    expect(await meta.scheduleOnce('10', c.now() + 5000)).toBe(false);
+    expect(await meta.scheduleOnce('11', c.now())).toBe(true);
+    await meta.clearScheduled('10'); // the analysis started: later edits schedule a new one
+    expect(await meta.scheduleOnce('10', c.now())).toBe(true);
   });
 
-  it('debounce tokens expire by their own timestamp, not by TTL', async () => {
+  it('a lost scheduled event stops blocking the issue after two minutes, by its own clock', async () => {
     const c = clockedStorage();
     const meta = new MetaRepo(c.storage);
-    await meta.touchDebounce('10', 't1', c.now());
-    c.advance(601_000);
-    // The row is still in storage (TTL is lazy), but it no longer counts.
-    expect(c.storage.dump().some((r) => r.key === 'debounce:10')).toBe(true);
-    expect(await meta.isLatestDebounce('10', 'old', c.now())).toBe(true);
+    await meta.scheduleOnce('10', c.now());
+    c.advance(121_000);
+    expect(c.storage.dump().some((r) => r.key === 'scheduled:10')).toBe(true); // TTL is lazy, row remains
+    expect(await meta.scheduleOnce('10', c.now())).toBe(true);
   });
 
   it('locks are exclusive, releasable only by the holder, and expire on their own clock', async () => {
