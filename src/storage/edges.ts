@@ -79,6 +79,14 @@ export class EdgeRepo {
     return (await batchSetAll(this.port, items)).failed.map((f) => f.ref.key);
   }
 
+  /** Existing records for the given edges (batched). Missing edges are absent from the map. */
+  getMany(pairs: { blockerId: string; dependentId: string }[]): Promise<Map<string, EdgeRecord>> {
+    return batchGetAll<EdgeRecord>(
+      this.port,
+      pairs.map((p) => REF(p.blockerId, p.dependentId)),
+    );
+  }
+
   listByBlocker(blockerId: string, cap = 500): Promise<Paged<EdgeRecord>> {
     return queryAll<EdgeRecord>(
       this.port,

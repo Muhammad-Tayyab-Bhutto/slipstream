@@ -1,6 +1,22 @@
 # SPIKE manifest (D1.2 / D1.3). Replaced by the real manifest once findings are recorded.
 modules:
   trigger:
+    - key: issue-updated-trigger
+      function: onJiraEvent
+      events:
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+        expression: event.changelog != null && event.changelog.items.some(i => i.fieldId == 'duedate' || i.fieldId == 'status' || i.fieldId == 'fixVersions' || i.fieldtype == 'custom')
+        onError: IGNORE_AND_LOG
+    - key: issue-link-trigger
+      function: onJiraEvent
+      events:
+        - avi:jira:created:issuelink
+        - avi:jira:deleted:issuelink
+        - avi:jira:deleted:issue
+      filter:
+        ignoreSelf: true
     - key: spike-events
       function: spikeEvent
       events:
@@ -28,6 +44,10 @@ modules:
           == 'duedate' || i.fieldId == 'status' || i.fieldId ==
           'customfield_10020' || i.fieldId == 'fixVersions')
         onError: IGNORE_AND_LOG
+  consumer:
+    - key: analyze-consumer
+      queue: analyze
+      function: analyzeConsumer
   webtrigger:
     - key: spike-probe
       function: spikeProbe
@@ -46,6 +66,11 @@ modules:
       resolver:
         function: spikeResolver
   function:
+    - key: onJiraEvent
+      handler: index.onJiraEvent
+    - key: analyzeConsumer
+      handler: index.analyzeConsumer
+      timeoutSeconds: 120
     - key: spikeEvent
       handler: index.spikeEvent
     - key: spikeEventIgnoreSelf

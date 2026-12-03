@@ -4,6 +4,7 @@
 manifest.yml
 src/
   engine/        pure TS, no @forge imports. eta.ts slip.ts severity.ts chain.ts dedupe.ts types.ts
+  analysis/      the shared service: load neighbourhood from Jira, evaluate with the engine, store (used by the consumer, the daily job, the demo sync path)
   jira/          Jira REST access (asApp/asUser), pagination, retry, ADF builders, issue -> engine input mapping
   teams/         TeamResolver interface, TwgTeamResolver, JiraFallbackResolver, CompositeTeamResolver, twg queries
   storage/       typed repositories over @forge/kvs and custom entities (edges, snapshots, slips, alerts, settings)

@@ -28,6 +28,12 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 - `@forge/kvs` adapter, verified against real entities with a 24-check self-test.
 - Entity schema synced into `manifest.yml` by `scripts/sync-entities.mjs`, with a drift test.
 
+### Added (queue consumer)
+
+- TeamResolver interface, Jira fallback resolver and composite resolver with Teamwork Graph cache and fallback.
+- Analysis service (`src/analysis`): neighbourhood loader, analysis with slip detection and change reporting, field discovery.
+- Queue consumer with per-issue lock, busy requeue and contained alert-stage failures. Trigger and consumer modules are wired in the manifest.
+
 ### Changed
 
 - Alert cooldown now records suppressed changes and lists them as "Also changed since last alert" in the next alert. The hourly digest trigger was removed.

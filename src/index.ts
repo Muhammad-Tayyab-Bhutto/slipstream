@@ -1,4 +1,6 @@
-// Spike entry. Replaced by the real handlers (triggers, resolvers, rovo) after D1.2 / D1.3.
+// Production handlers first; the spike handlers below are removed before the final build (task S2).
+export { onJiraEvent, analyzeConsumer } from './triggers/wire';
+
 export { spikeEvent, spikeEventExpr, spikeEventIgnoreSelf } from './spike/events';
 export { spikeProbe } from './spike/probe';
 export { spikeResolver } from './spike/resolver';

@@ -5,6 +5,8 @@ import { jiraPath, withQuery } from '../jira/path';
 import { log } from './log';
 import { storageSelfTest } from './selftest';
 import { createForgeStorage } from '../storage/forge';
+import { analyzeConsumer, onJiraEvent } from '../triggers/wire';
+import { createRepos } from '../storage';
 
 type Query = Record<string, string[]>;
 const one = (q: Query, k: string): string => q[k]?.[0] ?? '';
@@ -379,6 +381,84 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
           await port.delete({ key: `${id}:u:later:${nowSec}`, entity: 'slip' });
         }
         report(result);
+        break;
+      }
+      case 'watch': {
+        const repos = createRepos(createForgeStorage());
+        const projects = one(q, 'projects') ? one(q, 'projects').split(',') : [];
+        report(
+          await repos.settings.save({
+            projects,
+            ...(one(q, 'labels')
+              ? {
+                  projectTeamLabels: Object.fromEntries(
+                    one(q, 'labels')
+                      .split(',')
+                      .map((p) => p.split(':')),
+                  ),
+                }
+              : {}),
+          }),
+        );
+        break;
+      }
+      case 'consume': {
+        // Same code path as the queue consumer, called directly.
+        const handled = await analyzeConsumer({
+          body: { type: one(q, 'type') || 'analyze-issue', issueId: one(q, 'id') },
+        });
+        report({ handled });
+        break;
+      }
+      case 'edgedump': {
+        const repos = createRepos(createForgeStorage());
+        const risk = await repos.edges.queryAtRisk({ limit: 50, minRank: 0 });
+        const counts = await repos.edges.countBySeverity();
+        report({
+          counts,
+          edges: risk.items
+            .map((i) =>
+              [
+                i.value.blockerKey,
+                i.value.dependentKey,
+                i.value.severity,
+                i.value.blockerEta,
+                i.value.dependentEta,
+                i.value.projectedVia,
+                i.value.blockerTeam,
+                i.value.dependentTeam,
+                i.value.crossTeam,
+                i.value.restricted,
+              ].join('|'),
+            )
+            .join('; '),
+          slips: (await repos.slips.listSince(0, 20)).items
+            .map((i) => [i.value.issueKey, i.value.kind, i.value.fromEta, i.value.toEta].join('|'))
+            .join('; '),
+        });
+        break;
+      }
+      case 'fireevent': {
+        const event = {
+          eventType: 'avi:jira:updated:issue',
+          issue: {
+            id: one(q, 'id'),
+            key: one(q, 'key'),
+            fields: { project: { key: one(q, 'key').split('-')[0] } },
+          },
+          changelog: {
+            items: [
+              {
+                field: 'duedate',
+                fieldId: 'duedate',
+                fieldtype: 'jira',
+                from: '2027-01-15',
+                to: '2027-02-01',
+              },
+            ],
+          },
+        };
+        report({ first: await onJiraEvent(event), second: await onJiraEvent(event) });
         break;
       }
       case 'kvs':

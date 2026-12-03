@@ -107,6 +107,8 @@ export interface FieldIds {
   teamFieldId?: string;
   /** Site time zone from serverInfo, used to turn sprint instants into calendar dates. */
   timeZone?: string;
+  /** Epoch ms of the last discovery, so a missing field is looked for again after a day. */
+  checkedAt?: number;
 }
 
 export interface DailyCursor {
