@@ -146,6 +146,7 @@ export class MetaRepo {
   readonly fieldIds: KvFamily<FieldIds>;
   readonly dailyCursor: ExpiringFamily<DailyCursor>;
   readonly demo: KvFamily<DemoState>;
+  readonly ui: KvFamily<{ gettingStartedDismissed?: boolean }>;
 
   constructor(port: StoragePort) {
     this.teamCache = new ExpiringFamily(port, 'team-cache:', 24 * HOUR);
@@ -153,10 +154,11 @@ export class MetaRepo {
     this.scheduled = new ExpiringFamily(port, 'scheduled:', 2 * 60_000);
     this.locks = new ExpiringFamily(port, 'lock:', 60_000);
     this.reeval = new ExpiringFamily(port, 'reeval:', 2 * HOUR);
-    this.twgStatus = new ExpiringFamily(port, 'twg:status', HOUR);
+    this.twgStatus = new ExpiringFamily(port, 'twg:status', 30 * 24 * HOUR);
     this.fieldIds = new KvFamily(port, 'fieldIds');
     this.dailyCursor = new ExpiringFamily(port, 'cursor:daily', 6 * HOUR);
     this.demo = new KvFamily(port, 'demo:state');
+    this.ui = new KvFamily(port, 'ui:hints');
   }
 
   /**

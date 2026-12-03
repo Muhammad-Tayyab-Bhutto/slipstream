@@ -64,14 +64,31 @@ modules:
             statusCode: 200
             contentType: text/plain
             body: ok
-  jira:globalPage:
-    - key: spike-page
-      title: Slipstream spike
-      resource: spike-ui
+  jira:issuePanel:
+    - key: dependency-risk-panel
+      title: Dependency risk
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: panel
       render: native
       resolver:
-        function: spikeResolver
+        function: resolver
+  jira:adminPage:
+    - key: slipstream-settings
+      title: Slipstream settings
+      resource: settings
+      render: native
+      resolver:
+        function: resolver
+  jira:globalPage:
+    - key: slipstream-dashboard
+      title: Slipstream dashboard
+      resource: dashboard
+      render: native
+      resolver:
+        function: resolver
   function:
+    - key: resolver
+      handler: index.resolver
     - key: onJiraEvent
       handler: index.onJiraEvent
     - key: dailyRecompute
@@ -88,11 +105,13 @@ modules:
       handler: index.spikeEventExpr
     - key: spikeProbe
       handler: index.spikeProbe
-    - key: spikeResolver
-      handler: index.spikeResolver
 resources:
-  - key: spike-ui
-    path: src/spike/ui/index.tsx
+  - key: panel
+    path: src/frontend/issue-panel/index.tsx
+  - key: dashboard
+    path: src/frontend/dashboard/index.tsx
+  - key: settings
+    path: src/frontend/settings/index.tsx
 permissions:
   scopes:
     - storage:app

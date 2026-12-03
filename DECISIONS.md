@@ -10,3 +10,9 @@ One line each: decision, reason, how to undo. Newest last.
 6. Blocker "owner" in a comment is its assignee, else "unassigned" (no project-lead lookup yet). Reason: one fewer API call and scope. Undo: add `GET /project/{key}` lead lookup in `drainOutbox`.
 7. The dependent's mention is its assignee, else its reporter, else none. Reason: matches the spec (R4.3).
 8. The daily recompute pushes batches of 10 issues to the queue instead of analysing inline. Reason: stays inside the 120 s consumer limit and checkpoints naturally. Undo: raise `RECOMPUTE_BATCH`.
+9. Pages read Jira as the signed-in user and fall back to the app's access if the user's access fails before reaching Jira (`createFallbackClient`); the panel then says it is showing what the app can see. Reason: works without user consent. Undo: use the user client only in `src/resolvers/index.ts`.
+10. Teamwork Graph is queried only after Settings "Check connection" stored `connected`; until then the Jira fallback answers. Reason: the app must work fully without it. Undo: pass `() => true` as the `enabled` argument of `TwgTeamResolver`.
+11. The spike global page was removed because a Forge app may declare only one `jira:globalPage` (the dashboard); its asUser and Teamwork Graph checks moved into Settings, Integrations. Undo: n/a.
+12. The issue panel uses the documentation's hosted icon URL for now. Reason: the panel requires an icon; a packaged icon comes in the polish step. Undo: replace `icon:` in `manifest.yml`.
+13. The settings resolver does not re-check site-admin rights (the page is only reachable by admins through `jira:adminPage`). Reason: one fewer asUser dependency. Undo: add a `mypermissions` check in the settings resolvers.
+14. The dashboard reads at most 500 cross-team edges (worst first) and filters and pages in memory. Reason: bounded storage reads; sites past that show a "worst first" notice. Undo: raise `EDGE_CAP`.

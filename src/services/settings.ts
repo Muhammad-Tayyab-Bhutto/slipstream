@@ -3,7 +3,6 @@ import { jiraPath, withQuery } from '../jira/path';
 import { watchedProjects } from '../jira/search';
 import type { SaveResult, SettingsData } from '../shared/dto';
 import type { Repos, Settings } from '../storage';
-import { validateSettings } from '../storage';
 
 export interface SettingsDeps {
   jira: JiraClient;

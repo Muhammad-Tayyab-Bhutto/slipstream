@@ -1,16 +1,22 @@
 # Manual checks (need you in a browser)
 
-Do these when convenient. Paste back exactly what is asked. I keep working meanwhile, and I switch features on after you confirm.
+Do these when convenient. Paste back exactly what is asked. I keep working meanwhile and switch features on after you confirm.
 
-## 1. asUser works from the spike page (blocks: Teamwork Graph, user-context features)
+## 1. Connection check as you (blocks: Teamwork Graph, user-level visibility)
 
-1. Open https://one-atlas-lbpl.atlassian.net/jira/apps/71a9e2f8-ba82-4617-b060-d89f13a17156/78669a9d-1c7e-4803-8fdf-bbdb7d54c96c
-2. If a banner or dialog asks for permission ("Allow access" / "Grant"), click it.
-3. Key `PLAT-33510`, value `2026-12-22`, press **Set due date (as me)**.
-4. Paste back: the exact text shown under the buttons.
-5. Then press **Teamwork Graph probe** and paste back that text too.
+1. Open Jira, **Apps → Slipstream settings** (https://one-atlas-lbpl.atlassian.net/jira/settings/apps ... pick "Slipstream settings"), tab **Integrations**.
+2. If Jira asks you to approve app access, click **Allow / Grant**.
+3. Click **Check connection**.
+4. Paste back: the exact message that appears under the button.
 
-## 2. A user-made link fires the trigger (blocks: nothing, confirms link events and ignoreSelf for users)
+## 2. The three pages render and look sane (blocks: nothing; I fix what you report)
 
-1. Open MOBL-61, click **Link work item**, choose **is blocked by**, pick `PLAT-33510`, save.
-2. Paste back: `done at HH:MM` (UTC or local, say which).
+1. **Dashboard**: Jira top bar → **Apps → Slipstream dashboard**. You should see six counters, a table with 2 rows (MOBL-58 → PLAT-33510 and PLAT-33510 → MOBL-59, both High), tabs "Team view" and "Slips, last 14 days", and the "Getting started" card.
+2. **Issue panel**: open https://one-atlas-lbpl.atlassian.net/browse/PLAT-33510, find the Slipstream button in the issue's top bar (an icon, or the **...** menu), click it. Admins can then choose **Show for all work items**. You should see "Blocked by (1)", "Blocking other teams (1)", the impact chain toggle, and buttons Explain risk, Notify blocker owner, Mark accepted risk.
+3. **Settings**: Apps → Slipstream settings. Tabs: What to watch, Thresholds and alerts, Integrations. MOBL and PLAT should be selected.
+4. Paste back: "dashboard ok / issue panel ok / settings ok", or for each problem: what you saw (and a screenshot description if useful).
+
+## 3. A user-made link fires the trigger (confirms link events for real users)
+
+1. Open MOBL-61, **Link work item** → **is blocked by** → `PLAT-33510` → Link.
+2. Wait 1 minute, then paste back: `done at HH:MM` (say which time zone).

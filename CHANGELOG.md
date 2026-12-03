@@ -40,6 +40,11 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 - Cooldown carry-over: held changes, one delayed re-evaluation per dependent, "Also changed since last alert".
 - Daily recompute (watched projects only, batches, checkpoint and resume, housekeeping, safety net) and a stale flag on edges.
 
+### Added (UI)
+
+- Services shared by the pages and Rovo: panel, dashboard, settings, actions. Resolvers for the three UI Kit pages (issue panel, global dashboard, admin settings) with a user-then-app access fallback.
+- Teamwork Graph team resolver (curated queries only), enabled after the settings connection check; cache for triggers.
+
 ### Changed
 
 - Alert cooldown now records suppressed changes and lists them as "Also changed since last alert" in the next alert. The hourly digest trigger was removed.

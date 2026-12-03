@@ -6,6 +6,10 @@ import { log } from './log';
 import { storageSelfTest } from './selftest';
 import { createForgeStorage } from '../storage/forge';
 import { analyzeConsumer, onJiraEvent } from '../triggers/wire';
+import { getPanelData } from '../services/panel';
+import { getDashboard } from '../services/dashboard';
+import { ensureFieldIds } from '../analysis/fields';
+import { CompositeTeamResolver, JiraFallbackResolver } from '../teams';
 import { createRepos } from '../storage';
 
 type Query = Record<string, string[]>;
@@ -483,6 +487,65 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
         report(
           r.data.comments.slice(-3).map((c) => ({ id: c.id, text: flatten(c.body).slice(0, 700) })),
         );
+        break;
+      }
+      case 'panel':
+      case 'dashboard': {
+        const repos = createRepos(createForgeStorage());
+        const settings = await repos.settings.get();
+        const fieldIds = await ensureFieldIds(client, repos.meta, Date.now());
+        if (op === 'panel') {
+          const r = await getPanelData(one(q, 'key'), {
+            jira: client,
+            fieldIds,
+            settings,
+            teams: new CompositeTeamResolver([new JiraFallbackResolver()]),
+            now: Date.now,
+            userContext: false,
+            repos,
+            baseUrl: fieldIds.baseUrl,
+            viewAs: 'app',
+          });
+          report(
+            r.ok
+              ? {
+                  blockedBy: r.data.blockedBy.map((x) =>
+                    [
+                      x.key,
+                      x.severity,
+                      x.blockerEta,
+                      x.projectedVia,
+                      x.team,
+                      x.owner,
+                      x.slip?.from,
+                      x.slip?.to,
+                    ].join('|'),
+                  ),
+                  blocking: r.data.blocking.map((x) =>
+                    [x.key, x.severity, x.blockerEta, x.projectedVia, x.team].join('|'),
+                  ),
+                  chain: r.data.chain.length,
+                  teams: r.data.affectedTeams,
+                  source: r.data.teamSource,
+                  explanation: r.data.explanation,
+                }
+              : r,
+          );
+        } else {
+          const d = await getDashboard(
+            {},
+            { jira: client, repos, settings, fieldIds, now: Date.now, baseUrl: fieldIds.baseUrl },
+          );
+          report({
+            counters: d.counters,
+            rows: d.rows.map((x) =>
+              [x.blockerKey, x.dependentKey, x.severity, x.blockerEta].join('|'),
+            ),
+            matrix: d.matrix,
+            setup: d.setup,
+            timelineTail: d.timeline.slice(-2),
+          });
+        }
         break;
       }
       case 'kvs':
