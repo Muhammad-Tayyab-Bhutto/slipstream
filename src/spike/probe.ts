@@ -313,6 +313,28 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
         });
         break;
       }
+      case 'jql': {
+        const r = await client.post<{
+          issues?: { key: string }[];
+          isLast?: boolean;
+          nextPageToken?: string;
+        }>(
+          '/rest/api/3/search/jql',
+          { jql: one(q, 'jql'), fields: ['summary'], maxResults: 5 },
+          { idempotent: true },
+        );
+        report(
+          r.ok
+            ? {
+                jql: one(q, 'jql'),
+                keys: (r.data.issues ?? []).map((i) => i.key),
+                isLast: r.data.isLast,
+                hasToken: !!r.data.nextPageToken,
+              }
+            : { jql: one(q, 'jql'), error: r.error },
+        );
+        break;
+      }
       case 'kvs':
         report(await kvsProbe());
         break;

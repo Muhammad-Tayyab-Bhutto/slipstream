@@ -36,14 +36,25 @@ describe('MemoryStorage mirrors Forge rules', () => {
     await expect(s.set({ key: 'a:b-c.d_e#1' }, 1)).resolves.toBe(true);
   });
 
-  it('honours FAIL_IF_EXISTS and TTL', async () => {
-    const c = clockedStorage();
-    expect(await c.storage.set({ key: 'k' }, 1, { ifAbsent: true, ttlSeconds: 60 })).toBe(true);
-    expect(await c.storage.set({ key: 'k' }, 2, { ifAbsent: true })).toBe(false);
-    expect(await c.storage.get({ key: 'k' })).toBe(1);
-    c.advance(61_000);
-    expect(await c.storage.get({ key: 'k' })).toBeUndefined();
-    expect(await c.storage.set({ key: 'k' }, 3, { ifAbsent: true })).toBe(true);
+  it('honours FAIL_IF_EXISTS', async () => {
+    const s = new MemoryStorage();
+    expect(await s.set({ key: 'k' }, 1, { ifAbsent: true })).toBe(true);
+    expect(await s.set({ key: 'k' }, 2, { ifAbsent: true })).toBe(false);
+    expect(await s.get({ key: 'k' })).toBe(1);
+  });
+
+  it('ignores TTL by default, because Forge TTL is lazy (verified live), and can model a strict store', async () => {
+    const lazy = clockedStorage();
+    await lazy.storage.set({ key: 'k' }, 1, { ttlSeconds: 5 });
+    lazy.advance(60_000);
+    expect(await lazy.storage.get({ key: 'k' })).toBe(1);
+
+    let t = 0;
+    const strict = new MemoryStorage({ now: () => t, honourTtl: true });
+    await strict.set({ key: 'k' }, 1, { ttlSeconds: 5 });
+    t = 6000;
+    expect(await strict.get({ key: 'k' })).toBeUndefined();
+    expect(await strict.set({ key: 'k' }, 3, { ifAbsent: true })).toBe(true);
   });
 
   it('limits batches to 25 items', async () => {
@@ -142,10 +153,11 @@ describe('MemoryStorage index queries', () => {
     ).rejects.toMatchObject({ code: 'INDEX' });
   });
 
-  it('ignores expired rows', async () => {
-    const c = clockedStorage();
-    await c.storage.set({ key: 's1', entity: 'slip' }, slipRow(5), { ttlSeconds: 10 });
-    c.advance(11_000);
-    expect((await c.storage.query({ ...q })).items).toEqual([]);
+  it('ignores expired rows when TTL is honoured', async () => {
+    let t = 0;
+    const s = new MemoryStorage({ now: () => t, honourTtl: true });
+    await s.set({ key: 's1', entity: 'slip' }, slipRow(5), { ttlSeconds: 10 });
+    t = 11_000;
+    expect((await s.query({ ...q })).items).toEqual([]);
   });
 });

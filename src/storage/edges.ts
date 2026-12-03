@@ -23,6 +23,10 @@ export function mergeEdge(existing: EdgeRecord | undefined, next: EdgeRecord): E
     severityRank: severityRank(next.severity),
     acceptedEta: keepAccepted ? existing?.acceptedEta : undefined,
     lastSlipAt: next.lastSlipAt ?? existing?.lastSlipAt,
+    lastSlipFrom: next.lastSlipAt
+      ? next.lastSlipFrom
+      : (next.lastSlipFrom ?? existing?.lastSlipFrom),
+    lastSlipTo: next.lastSlipAt ? next.lastSlipTo : (next.lastSlipTo ?? existing?.lastSlipTo),
   });
 }
 

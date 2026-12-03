@@ -23,6 +23,11 @@ export interface EdgeRecord {
   crossTeam: boolean;
   /** Blocker ETA that was accepted as a risk. Alerts stay off while the ETA equals it. */
   acceptedEta?: string;
+  /** Blocker ETA before and after the latest slip, for "slipped from X to Y". */
+  lastSlipFrom?: string;
+  lastSlipTo?: string;
+  /** Jira link type name that produced this edge. */
+  linkType?: string;
   /** Epoch seconds. */
   lastSlipAt?: number;
   /** Epoch seconds. */

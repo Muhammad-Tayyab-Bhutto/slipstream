@@ -56,6 +56,9 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
       projectedVia: 'string',
       missingEtaKey: 'string',
       reason: 'string',
+      linkType: 'string',
+      lastSlipFrom: 'string',
+      lastSlipTo: 'string',
     },
     indexes: [
       { name: 'by-severity', partition: ['crossTeam'], range: ['severityRank'] },

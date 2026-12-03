@@ -232,3 +232,15 @@ describe('jira client: logging hygiene', () => {
     expect(log).not.toContain('comment text');
   });
 });
+
+describe('jira client: network error cause', () => {
+  it('keeps a short cause for diagnosis without exposing it through the message', async () => {
+    const { client } = make([new Error('x'.repeat(500))], { maxAttempts: 1 });
+    const r = await client.get('/rest/api/3/x');
+    expect(r).toMatchObject({
+      ok: false,
+      error: { kind: 'network', message: 'Network error talking to Jira' },
+    });
+    expect(r.ok === false && r.error.detail).toHaveLength(200);
+  });
+});

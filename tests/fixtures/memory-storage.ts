@@ -24,6 +24,11 @@ interface Row {
 
 export interface MemoryStorageOptions {
   now?: () => number;
+  /**
+   * Forge TTL is lazy (verified live: a 5 s TTL was still readable after 17 s), so by default the
+   * fake never expires rows. Set true to model a store that does honour TTL.
+   */
+  honourTtl?: boolean;
   /** Return an Error to make an operation fail (for error-path tests). */
   failOn?: (op: string, ref?: Ref) => Error | undefined;
 }
@@ -37,10 +42,12 @@ export class MemoryStorage implements StoragePort {
   private readonly rows = new Map<string, Row>(); // `${entity ?? ''}|${key}`
   readonly stats = { reads: 0, writes: 0, queries: 0, batchWrites: 0 };
   now: () => number;
+  honourTtl: boolean;
   failOn?: MemoryStorageOptions['failOn'];
 
   constructor(options: MemoryStorageOptions = {}) {
     this.now = options.now ?? (() => Date.now());
+    this.honourTtl = options.honourTtl ?? false;
     this.failOn = options.failOn;
   }
 
@@ -87,7 +94,7 @@ export class MemoryStorage implements StoragePort {
   private live(id: string): Row | undefined {
     const row = this.rows.get(id);
     if (!row) return undefined;
-    if (row.expiresAtMs !== undefined && row.expiresAtMs <= this.now()) {
+    if (this.honourTtl && row.expiresAtMs !== undefined && row.expiresAtMs <= this.now()) {
       this.rows.delete(id);
       return undefined;
     }

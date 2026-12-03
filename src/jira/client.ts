@@ -119,12 +119,15 @@ export function createJiraClient(options: JiraClientOptions): JiraClient {
       let lastKind: JiraErrorKind = 'network';
       let status: number | undefined;
       let retryAfterMs: number | undefined;
+      let cause: string | undefined;
 
       try {
         res = await options.request(path, init);
-      } catch {
+      } catch (error) {
         lastKind = 'network';
         retryable = canRetryServerErrors;
+        // Keep the cause (for example a Forge consent error) for diagnosis. Never log it as-is.
+        cause = String((error as Error)?.message ?? error).slice(0, 200);
       }
 
       if (res) {
@@ -172,6 +175,7 @@ export function createJiraClient(options: JiraClientOptions): JiraClient {
       if (!retryable || last) {
         logger?.warn('jira request failed', { method, path: logPath, status, attempt });
         return fail(lastKind, attempt, {
+          ...(cause !== undefined ? { detail: cause } : {}),
           ...(status !== undefined ? { status } : {}),
           ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
         });

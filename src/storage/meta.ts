@@ -1,11 +1,10 @@
 import type { StoragePort } from './ports';
 
-/** Typed access to one family of plain key-value entries, optionally with a native TTL. */
+/** Typed access to one family of plain key-value entries. No expiry: see ExpiringFamily. */
 export class KvFamily<T> {
   constructor(
     private readonly port: StoragePort,
     private readonly prefix: string,
-    private readonly ttlSeconds?: number,
   ) {}
   private ref(id: string) {
     return { key: `${this.prefix}${id}` };
@@ -13,11 +12,81 @@ export class KvFamily<T> {
   get(id = ''): Promise<T | undefined> {
     return this.port.get<T>(this.ref(id));
   }
-  async set(id: string, value: T, ttlSeconds: number | undefined = this.ttlSeconds): Promise<void> {
-    await this.port.set(this.ref(id), value, ttlSeconds ? { ttlSeconds } : undefined);
+  async set(id: string, value: T): Promise<void> {
+    await this.port.set(this.ref(id), value);
   }
   async delete(id = ''): Promise<void> {
     await this.port.delete(this.ref(id));
+  }
+}
+
+interface Envelope<T> {
+  v: T;
+  /** Epoch ms after which the value must be ignored. */
+  exp: number;
+  /** Writer identity, used by locks. */
+  nonce?: string;
+}
+
+/**
+ * Entries that expire. Verified on a live site: Forge TTL is lazy (a 5 second TTL was still
+ * readable 17 seconds later), so TTL is cleanup only. Expiry is stored in the value and checked
+ * on every read; an expired entry counts as absent. The native TTL is set to twice the lifetime
+ * (at least a minute) purely so abandoned rows disappear eventually.
+ */
+export class ExpiringFamily<T> {
+  constructor(
+    private readonly port: StoragePort,
+    private readonly prefix: string,
+    private readonly ttlMs: number,
+  ) {}
+  private ref(id: string) {
+    return { key: `${this.prefix}${id}` };
+  }
+  private cleanupSeconds(ttlMs: number): number {
+    return Math.max(60, Math.ceil((ttlMs * 2) / 1000));
+  }
+
+  async get(id: string, nowMs: number): Promise<T | undefined> {
+    const env = await this.port.get<Envelope<T>>(this.ref(id));
+    return env && env.exp > nowMs ? env.v : undefined;
+  }
+
+  async set(id: string, value: T, nowMs: number, ttlMs: number = this.ttlMs): Promise<void> {
+    const env: Envelope<T> = { v: value, exp: nowMs + ttlMs };
+    await this.port.set(this.ref(id), env, { ttlSeconds: this.cleanupSeconds(ttlMs) });
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.port.delete(this.ref(id));
+  }
+
+  /**
+   * Take the entry if it is absent or expired. Returns the nonce that identifies this holder, or
+   * undefined if someone else holds a live entry. Uses create-if-absent first; if the key exists
+   * but is expired it overwrites and reads back to confirm it won the race.
+   */
+  async acquire(
+    id: string,
+    value: T,
+    nowMs: number,
+    nonce: string,
+    ttlMs: number = this.ttlMs,
+  ): Promise<boolean> {
+    const env: Envelope<T> = { v: value, exp: nowMs + ttlMs, nonce };
+    const options = { ttlSeconds: this.cleanupSeconds(ttlMs) };
+    if (await this.port.set(this.ref(id), env, { ...options, ifAbsent: true })) return true;
+    const existing = await this.port.get<Envelope<T>>(this.ref(id));
+    if (existing && existing.exp > nowMs) return false;
+    await this.port.set(this.ref(id), env, options);
+    const confirmed = await this.port.get<Envelope<T>>(this.ref(id));
+    return confirmed?.nonce === nonce;
+  }
+
+  /** Delete only if still held by `nonce`. */
+  async release(id: string, nonce: string): Promise<void> {
+    const existing = await this.port.get<Envelope<T>>(this.ref(id));
+    if (existing?.nonce === nonce) await this.port.delete(this.ref(id));
   }
 }
 
@@ -36,6 +105,8 @@ export interface TwgStatus {
 export interface FieldIds {
   sprintFieldId?: string;
   teamFieldId?: string;
+  /** Site time zone from serverInfo, used to turn sprint instants into calendar dates. */
+  timeZone?: string;
 }
 
 export interface DailyCursor {
@@ -58,56 +129,54 @@ export interface DemoState {
   progress?: string;
 }
 
-/** Debounce token, lock, marker and cache helpers built on KvFamily. */
+const HOUR = 3_600_000;
+
+/** Debounce tokens, locks, markers and caches. Every expiry is explicit (see ExpiringFamily). */
 export class MetaRepo {
-  readonly teamCache: KvFamily<CachedTeam>;
-  readonly userTeamCache: KvFamily<CachedTeam>;
-  private readonly debounce: KvFamily<{ token: string }>;
-  private readonly locks: KvFamily<{ at: number }>;
-  private readonly reeval: KvFamily<{ firesAtMs: number }>;
-  readonly twgStatus: KvFamily<TwgStatus>;
+  readonly teamCache: ExpiringFamily<CachedTeam>;
+  readonly userTeamCache: ExpiringFamily<CachedTeam>;
+  private readonly debounce: ExpiringFamily<{ token: string }>;
+  private readonly locks: ExpiringFamily<{ at: number }>;
+  private readonly reeval: ExpiringFamily<{ firesAtMs: number }>;
+  readonly twgStatus: ExpiringFamily<TwgStatus>;
   readonly fieldIds: KvFamily<FieldIds>;
-  readonly dailyCursor: KvFamily<DailyCursor>;
+  readonly dailyCursor: ExpiringFamily<DailyCursor>;
   readonly demo: KvFamily<DemoState>;
 
-  constructor(private readonly port: StoragePort) {
-    this.teamCache = new KvFamily(port, 'team-cache:', 24 * 3600);
-    this.userTeamCache = new KvFamily(port, 'user-team:', 24 * 3600);
-    this.debounce = new KvFamily(port, 'debounce:', 600);
-    this.locks = new KvFamily(port, 'lock:', 60);
-    this.reeval = new KvFamily(port, 'reeval:', 2 * 3600);
-    this.twgStatus = new KvFamily(port, 'twg:status', 3600);
+  constructor(port: StoragePort) {
+    this.teamCache = new ExpiringFamily(port, 'team-cache:', 24 * HOUR);
+    this.userTeamCache = new ExpiringFamily(port, 'user-team:', 24 * HOUR);
+    this.debounce = new ExpiringFamily(port, 'debounce:', 10 * 60_000);
+    this.locks = new ExpiringFamily(port, 'lock:', 60_000);
+    this.reeval = new ExpiringFamily(port, 'reeval:', 2 * HOUR);
+    this.twgStatus = new ExpiringFamily(port, 'twg:status', HOUR);
     this.fieldIds = new KvFamily(port, 'fieldIds');
-    this.dailyCursor = new KvFamily(port, 'cursor:daily', 6 * 3600);
+    this.dailyCursor = new ExpiringFamily(port, 'cursor:daily', 6 * HOUR);
     this.demo = new KvFamily(port, 'demo:state');
   }
 
   /** Record the latest event token for an issue. Only the consumer holding the newest token proceeds. */
-  touchDebounce(issueId: string, token: string): Promise<void> {
-    return this.debounce.set(issueId, { token });
+  touchDebounce(issueId: string, token: string, nowMs: number): Promise<void> {
+    return this.debounce.set(issueId, { token }, nowMs);
   }
-  async isLatestDebounce(issueId: string, token: string): Promise<boolean> {
-    const current = await this.debounce.get(issueId);
+  async isLatestDebounce(issueId: string, token: string, nowMs: number): Promise<boolean> {
+    const current = await this.debounce.get(issueId, nowMs);
     return current === undefined || current.token === token;
   }
 
-  /** Best-effort mutual exclusion for an issue; expires on its own after 60 s. */
-  async acquireLock(issueId: string, nowMs: number): Promise<boolean> {
-    return this.port.set(
-      { key: `lock:${issueId}` },
-      { at: nowMs },
-      { ifAbsent: true, ttlSeconds: 60 },
-    );
+  /** Best-effort mutual exclusion for an issue. Returns a token to pass to releaseLock, or undefined. */
+  async acquireLock(issueId: string, nowMs: number, nonce: string): Promise<boolean> {
+    return this.locks.acquire(issueId, { at: nowMs }, nowMs, nonce);
   }
-  releaseLock(issueId: string): Promise<void> {
-    return this.locks.delete(issueId);
+  releaseLock(issueId: string, nonce: string): Promise<void> {
+    return this.locks.release(issueId, nonce);
   }
 
-  getReevalMarker(dependentId: string) {
-    return this.reeval.get(dependentId);
+  getReevalMarker(dependentId: string, nowMs: number) {
+    return this.reeval.get(dependentId, nowMs);
   }
-  setReevalMarker(dependentId: string, firesAtMs: number, ttlSeconds?: number) {
-    return this.reeval.set(dependentId, { firesAtMs }, ttlSeconds);
+  setReevalMarker(dependentId: string, firesAtMs: number, nowMs: number) {
+    return this.reeval.set(dependentId, { firesAtMs }, nowMs);
   }
   clearReevalMarker(dependentId: string) {
     return this.reeval.delete(dependentId);
