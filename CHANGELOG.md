@@ -51,3 +51,4 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 - Cooldown re-evaluation now uses a delayed queue event (max 15 minutes per hop). The daily recompute is only the safety net.
 - Locks, scheduling markers and caches store their own expiry (Forge TTL is lazy). Watched projects default to none.
 - Jira client treats an empty 2xx body as success (POST /issueLink).
+- Demo data: resumable seeder, Simulate slip (S3, S4), Rewind and Reset, a Demo tab in settings, and a `scripts/seed` fallback that uses an API token.

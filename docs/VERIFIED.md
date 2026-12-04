@@ -110,3 +110,10 @@ Final list: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | Jira accepts ADF `mention` nodes with only `attrs.id`, `link` marks with absolute URLs, `strong`/`em` marks and a bullet list in a comment posted as the app. The comment mentions the dependent's assignee and the blocker's owner.                      | Live comments on PLAT-33510 and MOBL-59  |
 | The outbox flow worked end to end on the dev site: a due-date change on MOBL-58 produced two slips, edge updates, two outbox rows written before the edges, and two grouped comments, one on each dependent (the second says "Its date follows MOBL-58"). | `consume`, `comments`, `edgedump` probes |
+
+### Demo (block 3, live)
+
+| Finding                                                                                                                                                                                                                                 | Evidence                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| The app (no user) loads the full demo in about 2 minutes as queue slices: 3 projects, boards, 12 sprints, release 4.2, 11 stories, epics, 8 links, then analysis.                                                                       | `demoload` and `demostatus` probes          |
+| Simulate slip S1 to S3 gave SLIPPAY-1 critical, SLIPPAY-3 high and 2 comments. S4 gave 4 comments. Rewind then S3 again gave 2 comments (alert rows cleared, no duplicates). Comment text: "now projected 2026-12-25 (was 2026-12-11)". | `demoslip`, `demorewind`, `comments` probes |

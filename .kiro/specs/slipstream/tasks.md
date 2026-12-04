@@ -45,10 +45,10 @@ Deadline: 22 Dec 2026, 12:00 PT. Day 1 is the day you approve this spec. Tick a 
 - [x] D5.4 "Explain risk" deterministic text builder [T] plus `rovo.isEnabled()` / `rovo.open()` button.
 - [x] D5.5 Dashboard: counters (critical, high, watch, no ETA, stale, slipped this week), filters, sort, server-side pagination, Team view, 14-day timeline, empty/error states.
 - [x] D5.6 Settings: all fields with validation, TWG and Rovo status, project team labels, save/load. [T] validation functions.
-- [ ] D5.7 [D] Demo fixture `tests/fixtures/demo.ts` (SLIPPLAT/SLIPPAY/SLIPMOB keys, sprints S1 to S4) and golden test: baseline all `none`; step 1 SLIPPAY-1 critical, SLIPPAY-3 high, SLIPMOB-2 and SLIPMOB-1 watch (MOB-1 `projectedVia` SLIPPLAT-1); step 2 SLIPMOB-2 and SLIPMOB-1 high.
-- [ ] D5.8 [D] Demo seed (`demo/`): preflight (key collision, Jira Software present), projects, boards, sprints, release 4.2, epics, stories, 8 links, project property marker, state record. Idempotent.
-- [ ] D5.9 `simulateSlip` (synchronous: move issue, `analyzeIssue` with cooldown bypass, comments, return fresh data; stepwise S1 to S3 to S4), `rewindSlip`, and "Reset demo data" (confirmation modal; deletes only recorded IDs with marker). [T] with fakes: no duplicate alert when the delayed event arrives afterwards. Admin-only controls.
-- [ ] D5.9b Demo seed runs as a queue job with progress; `scripts/seed` (Node, token from env) as fallback.
+- [x] D5.7 [D] Demo fixture `tests/fixtures/demo.ts` (SLIPPLAT/SLIPPAY/SLIPMOB keys, sprints S1 to S4) and golden test: baseline all `none`; step 1 SLIPPAY-1 critical, SLIPPAY-3 high, SLIPMOB-2 and SLIPMOB-1 watch (MOB-1 `projectedVia` SLIPPLAT-1); step 2 SLIPMOB-2 and SLIPMOB-1 high.
+- [x] D5.8 [D] Demo seed (`demo/`): preflight (key collision, Jira Software present), projects, boards, sprints, release 4.2, epics, stories, 8 links, project property marker, state record. Idempotent.
+- [x] D5.9 `simulateSlip` (synchronous: move issue, `analyzeIssue` with cooldown bypass, comments, return fresh data; stepwise S1 to S3 to S4), `rewindSlip`, and "Reset demo data" (confirmation modal; deletes only recorded IDs with marker). [T] with fakes: no duplicate alert when the delayed event arrives afterwards. Admin-only controls.
+- [x] D5.9b Demo seed runs as a queue job with progress; `scripts/seed` (Node, token from env) as fallback.
 - [ ] D5.9c Dashboard "Getting started" card (pin the panel).
 - [ ] D5.10 Commit and tag `m3`.
 

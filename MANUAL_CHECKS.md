@@ -20,3 +20,13 @@ Do these when convenient. Paste back exactly what is asked. I keep working meanw
 
 1. Open MOBL-61, **Link work item** → **is blocked by** → `PLAT-33510` → Link.
 2. Wait 1 minute, then paste back: `done at HH:MM` (say which time zone).
+
+## 4. The Demo tab works in the browser (blocks: nothing; I fix what you report)
+
+The demo data is already loaded on the dev site (the backend ran it as the app). To check the buttons:
+
+1. Apps → **Slipstream settings** → tab **Demo**. It should say `ready` and "SLIPPLAT-1 (Auth token service v2) is planned (sprint 1)."
+2. Click **Rewind** if it is enabled, then **Simulate slip (to S3)**. Open https://one-atlas-lbpl.atlassian.net/browse/SLIPPAY-1: there should be one red "a blocker of this issue slipped" comment.
+3. Click **Simulate slip (to S4)**, then **Rewind**.
+4. Optional: **Reset demo** → confirm → wait until it says `not loaded` → **Load demo data** → wait about a minute until `ready`.
+5. Paste back: "demo tab ok", or what you saw instead.
