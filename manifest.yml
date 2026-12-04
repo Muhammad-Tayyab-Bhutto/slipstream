@@ -154,7 +154,6 @@ permissions:
     - delete:project:jira
     - read:graph:user:atlassian
     - read:graph:team:atlassian
-    - read:graph:issue:jira
 app:
   rovo:
     tag: slipstrm

@@ -69,7 +69,7 @@ Everything in this file was read on developer.atlassian.com (or in the installed
 
 ### Scopes (tested by removing one at a time)
 
-Final list: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:board-scope:jira-software`, `read:project:jira`, `write:sprint:jira-software`, `manage:jira-project`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:graph:issue:jira`.
+Final list: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`, `read:board-scope:jira-software`, `read:project:jira`, `write:sprint:jira-software`, `manage:jira-project`, `read:graph:user:atlassian`, `read:graph:team:atlassian` (`read:graph:issue:jira` was dropped on 4 Dec as unused; `write:project:jira` and `delete:project:jira` were added for the demo).
 
 - Jira Software APIs return 401 "scope does not match" with only the classic `read:jira-work`/`write:jira-work`.
 - Listing boards needs both `read:board-scope:jira-software` and `read:project:jira`.

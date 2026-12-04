@@ -28,6 +28,10 @@ One line each: decision, reason, how to undo. Newest last.
 - S2 done early: spike issues and versions were already gone; MOBL and PLAT dropped from watch settings; 5 old slip rows pruned; spike triggers, webtrigger and `src/spike/` removed. No probe kept: check 1 uses the settings button, and its outcome is now logged (`access check`, no user data). Undo: `git revert` the S2 commit.
 - Without the webtrigger, live checks now go through the UI or `forge logs`. Reason: the user asked for the real app only. Undo: re-add a webtrigger module.
 - `manage:jira-project` stays: without it Jira refused to set the demo project marker property (tested live 4 Dec). Undo: none.
-- Watch is shown in amber (Lozenge `moved`) with 🟡 in its label, and High with 🟠, so Watch is visibly at risk. UI Kit has no orange: High is the bold amber lozenge, Watch the light amber one, and the emoji and word tell them apart. Panel and dashboard say Watch items get no comment. Reason: the demo video must show every affected team. Undo: `SEVERITY_BADGE` in `src/shared/view.ts`.
+- Watch is shown in amber (Lozenge `moved`) with 🟡 in its label, and High with 🟠, so Watch is visibly at risk. Styling per the user: Critical bold red, High light (subtle) red, Watch bold amber; emoji and word kept. Panel and dashboard say Watch items get no comment. Reason: the demo video must show every affected team. Undo: `SEVERITY_BADGE` in `src/shared/view.ts`.
 - Rovo actions use the same services as the panel and dashboard, read as the user with app fallback, accept the issue key from input or from the issue in view, and cap rows (15, 30, 20). Undo: `src/rovo/`.
 - `app.rovo`: tag `slipstrm`, description 67 chars, keywords dependencies/blockers/risk/slips (32 chars). Undo: manifest.
+- Dropped `read:graph:issue:jira`: the only Teamwork Graph queries are `echo` and `atlassianUserInTeams`. Undo: re-add the scope (needs a major-version upgrade).
+- Docs describe only what runs: `atlassianTeamMembers` exists in `src/teams/twg.ts` but is unused, so the docs do not claim it. There is no persisted query. Undo: none.
+- UI polish is held until the user sends screenshots from MANUAL_CHECKS.md. Install link and video URL are placeholders until release. Undo: none.
+- Submission text is written in the first person singular (solo developer). Undo: edit `docs/SUBMISSION.md`.

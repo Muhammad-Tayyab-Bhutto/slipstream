@@ -1,6 +1,6 @@
 import type { SeverityName, SlipInfo } from './dto';
 
-/** Labels and colours (red, orange, amber; the emoji repeats the colour in places that cannot show it). Severity is always shown as a word as well as a colour. */
+/** Labels and colours (Critical bold red, High light red, Watch amber; the emoji and the word carry the level too). Severity is always shown as a word as well as a colour. */
 export interface BadgeStyle {
   label: string;
   /** UI Kit Lozenge appearance. */
@@ -10,8 +10,8 @@ export interface BadgeStyle {
 
 export const SEVERITY_BADGE: Record<SeverityName, BadgeStyle> = {
   critical: { label: '🔴 Critical', appearance: 'removed', isBold: true },
-  high: { label: '🟠 High', appearance: 'moved', isBold: true },
-  watch: { label: '🟡 Watch', appearance: 'moved', isBold: false },
+  high: { label: '🟠 High', appearance: 'removed', isBold: false },
+  watch: { label: '🟡 Watch', appearance: 'moved', isBold: true },
   'no-eta': { label: 'No ETA', appearance: 'default', isBold: false },
   none: { label: 'On track', appearance: 'success', isBold: false },
 };

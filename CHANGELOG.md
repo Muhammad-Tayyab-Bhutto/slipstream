@@ -55,3 +55,6 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 - Rovo agent "Slipstream" with three read-only actions (dependency risk, at-risk list, impact chain), exposed as MCP tools; `app.rovo` metadata.
 - Watch items shown in amber with an explanation in the panel and dashboard.
 - Removed all spike code, triggers and the webtrigger; spike data deleted from the dev site.
+- Severity styling: Critical bold red, High light red, Watch amber.
+- README rewritten (what it does, setup, scopes with reasons, alerts, Rovo, MCP, bonus mapping, demo walkthrough, limits); `docs/ARCHITECTURE.md`, `docs/TWG_SETUP.md`, `docs/TESTING.md`, `docs/SUBMISSION.md`, `docs/VIDEO_SCRIPT.md`.
+- Dropped the unused `read:graph:issue:jira` scope.
