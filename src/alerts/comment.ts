@@ -56,9 +56,15 @@ export function buildAlertComment(input: CommentInput): AdfNode {
   const items = input.items.slice(0, MAX_ITEMS);
   const content: AdfNode[] = [];
 
+  // "Slipped" only when a blocker's date really moved; a new or newly risky link is "at risk".
+  const slipped = items.some((i) => i.fromEta && i.blockerEta && i.fromEta !== i.blockerEta);
   content.push(
     para(
-      bold('Slipstream: a blocker of this issue slipped'),
+      bold(
+        slipped
+          ? `Slipstream: a blocker of this issue slipped`
+          : `Slipstream: a blocker puts this issue at risk`,
+      ),
       ...(input.notify ? [text('  '), mention(input.notify.accountId)] : []),
     ),
   );

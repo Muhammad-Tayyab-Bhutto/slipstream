@@ -192,14 +192,6 @@ function App() {
       {d.affectedTeams.length > 0 ? (
         <Text>{`Teams affected: ${d.affectedTeams.join(', ')}`}</Text>
       ) : null}
-      {[...d.blockedBy, ...d.blocking].some((r) => r.severity === 'watch') ? (
-        <SectionMessage appearance="warning" title="🟡 Watch items">
-          <Text>
-            A Watch item is not late yet, but its margin is thin. Watch items get no Jira comment,
-            so they are listed here.
-          </Text>
-        </SectionMessage>
-      ) : null}
       {showExplain ? (
         <SectionMessage appearance="discovery" title="Why">
           <Stack space="space.100">
@@ -272,6 +264,14 @@ function App() {
               </Button>
             ) : null}
           </Stack>
+          {[...d.blockedBy, ...d.blocking].some((r) => r.severity === 'watch') ? (
+            <SectionMessage appearance="warning">
+              <Text>
+                🟡 Watch items are not late yet, but their margin is thin. They get no Jira comment,
+                so this panel and the dashboard are where to see them.
+              </Text>
+            </SectionMessage>
+          ) : null}
           <Stack space="space.100">
             <Inline space="space.100" alignBlock="center">
               <Heading size="small">Impact chain ({d.chain.length})</Heading>

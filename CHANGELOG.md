@@ -4,6 +4,17 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 
 ## Unreleased
 
+### Polish after the 4 Dec QA run (`qa/QA_REPORT.md`)
+
+- Teamwork Graph now works: the echo check had no operation name, and the API rejects unnamed queries (`company_operation` required), so every check reported "error". All queries are named, a test guards it, and the check shows the API's own reason when it fails.
+- Severity badges: Critical is bold red and Watch bold amber (Box + Text, because UI Kit's Lozenge `isBold` is deprecated and renders subtle); High stays subtle red.
+- Dashboard: "All clear" state when watched projects have no risk; the Getting started card shows only until a project is watched; Team view is a team × team matrix; the 14-day slips tab is a bar chart with a one-line summary; tab content has room under the tab bar.
+- Rovo: `list-at-risk-dependencies` takes an optional `release` (version name such as 4.2, or a date); counts are then for that release. The agent prompt uses it for release questions.
+- Alerts: the header says "slipped" only when a blocker's date moved; a new or newly risky link says "a blocker puts this issue at risk".
+- Demo: Rewind deletes the Slipstream alert comments on the demo issues, so repeated runs start clean; wording "has slipped to sprint 3", "2 alert comments posted"; a spinner while a demo action runs.
+- Settings: Save appears only on the tabs it applies to; Check connection shows Teamwork Graph results as success, information or warning, with the reason.
+- Issue panel: the Watch note moved below the Blocked by and Blocking lists.
+
 ### Added
 
 - Spec: requirements, design and tasks under `.kiro/specs/slipstream/`; steering files under `.kiro/steering/`.

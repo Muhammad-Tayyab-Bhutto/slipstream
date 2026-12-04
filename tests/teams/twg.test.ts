@@ -239,3 +239,17 @@ describe('team members', () => {
     expect(r).toMatchObject({ source: 'twg', members: ['x'], degraded: false });
   });
 });
+
+describe('Teamwork Graph query names', () => {
+  it('names every operation company_operation, as the Teamwork Graph API requires', async () => {
+    const { ECHO_QUERY, USER_TEAMS_QUERY, TEAM_MEMBERS_QUERY } =
+      await import('../../src/teams/twg');
+    for (const q of [ECHO_QUERY, USER_TEAMS_QUERY, TEAM_MEMBERS_QUERY]) {
+      const name = /^query\s+([A-Za-z0-9]+)_([A-Za-z0-9]+)\b/.exec(q);
+      expect(name, q).not.toBeNull();
+      expect(name![1]!.length).toBeGreaterThanOrEqual(3);
+      expect(name![2]!.length).toBeGreaterThanOrEqual(4);
+      expect(`${name![1]}_${name![2]}`.length).toBeLessThanOrEqual(100);
+    }
+  });
+});

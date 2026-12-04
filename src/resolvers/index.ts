@@ -117,7 +117,7 @@ resolver.define('checkAccess', async (req) => {
     : { ok: false as const, kind: me.error.kind, detail: me.error.detail };
   const twg = me.ok
     ? await probeTwg(forgeTwgQuery, accountId)
-    : { state: 'no-user-context' as const, teams: 0 };
+    : { state: 'no-user-context' as const, teams: 0, detail: undefined };
   await repos.meta.twgStatus.set(
     '',
     { state: twg.state, checkedAt: Date.now() },
@@ -129,6 +129,7 @@ resolver.define('checkAccess', async (req) => {
     userAccess: userAccess.ok ? 'ok' : userAccess.kind,
     twg: twg.state,
     teams: twg.teams,
+    ...(twg.detail ? { twgDetail: twg.detail } : {}),
   });
   return { userAccess, twg };
 });
@@ -173,7 +174,7 @@ resolver.define('demoSlip', async (): Promise<ActionResult> => {
   return {
     ok: r.ok,
     message: r.ok
-      ? `SLIPPLAT-1 moved to ${r.step === 'S3' ? 'sprint 3' : 'sprint 4'}. ${r.commentsPosted ?? 0} alert comment(s) posted.`
+      ? `SLIPPLAT-1 moved to ${r.step === 'S3' ? 'sprint 3' : 'sprint 4'}. ${r.commentsPosted ?? 0} alert comment${(r.commentsPosted ?? 0) === 1 ? '' : 's'} posted.`
       : (r.message ?? 'Could not simulate the slip.'),
   };
 });

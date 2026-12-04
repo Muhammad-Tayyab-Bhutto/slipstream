@@ -1,3 +1,5 @@
+import { jiraPath } from '../jira/path';
+import { watchedProjects } from '../jira/search';
 import { getDashboard } from '../services/dashboard';
 import type { DashboardDeps } from '../services/dashboard';
 import { getPanelData } from '../services/panel';
@@ -135,10 +137,44 @@ export async function getImpactChain(payload: unknown, deps: PanelDeps) {
 }
 
 const MIN_SEVERITIES = ['watch', 'high', 'critical'] as const;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Release dates for a release given by name ("4.2", "Release 4.2") or by date, looked up in the
+ * watched projects' versions. Rows carry the release date, so the filter compares dates.
+ */
+export async function releaseDates(
+  release: string,
+  deps: Pick<DashboardDeps, 'jira' | 'settings'>,
+): Promise<{ name: string; dates: string[] }> {
+  if (ISO_DATE.test(release)) return { name: release, dates: [release] };
+  const wanted = release.toLowerCase().replace(/^(release|version|v)\s*/, '');
+  const dates = new Set<string>();
+  let name = release;
+  for (const key of watchedProjects(deps.settings).slice(0, 20)) {
+    const res = await deps.jira.get<{ name?: string; releaseDate?: string }[]>(
+      jiraPath`/rest/api/3/project/${key}/versions`,
+    );
+    if (!res.ok || !Array.isArray(res.data)) continue;
+    for (const v of res.data) {
+      const n = (v.name ?? '').toLowerCase().replace(/^(release|version|v)\s*/, '');
+      if (n === wanted && v.releaseDate) {
+        dates.add(v.releaseDate);
+        name = v.name ?? release;
+      }
+    }
+  }
+  return { name, dates: [...dates] };
+}
 
 /** list-at-risk-dependencies: the worst cross-team dependencies on the site, optionally for one project. */
 export async function listAtRiskDependencies(payload: unknown, deps: DashboardDeps) {
-  const p = (payload ?? {}) as { project?: unknown; minSeverity?: unknown; limit?: unknown };
+  const p = (payload ?? {}) as {
+    project?: unknown;
+    minSeverity?: unknown;
+    limit?: unknown;
+    release?: unknown;
+  };
   const project =
     p.project === undefined || p.project === null || p.project === ''
       ? undefined
@@ -156,17 +192,49 @@ export async function listAtRiskDependencies(payload: unknown, deps: DashboardDe
     return { ok: false as const, message: 'limit must be a whole number of at least 1.' };
   const limit = Math.min(limitRaw, 20);
 
+  const releaseIn =
+    p.release === undefined || p.release === null || p.release === ''
+      ? undefined
+      : typeof p.release === 'string' && p.release.trim().length <= 60
+        ? p.release.trim()
+        : null;
+  if (releaseIn === null)
+    return { ok: false as const, message: 'The release must be a version name such as 4.2.' };
+  const release = releaseIn ? await releaseDates(releaseIn, deps) : undefined;
+  if (release && release.dates.length === 0)
+    return {
+      ok: false as const,
+      message: `No version named "${releaseIn}" with a release date was found in the watched projects.`,
+    };
+
   const data = await getDashboard({ project, sort: 'severity' }, deps);
-  const rows = data.rows.filter((r) => severityOrder[r.severity] >= minRank);
+  const rows = data.rows
+    .filter((r) => severityOrder[r.severity] >= minRank)
+    .filter((r) => !release || (r.release !== undefined && release.dates.includes(r.release)));
   return {
     ok: true as const,
-    scope: project ?? 'all watched projects',
-    counts: {
-      critical: data.counters.critical,
-      high: data.counters.high,
-      watch: data.counters.watch,
-      noEta: data.counters.noEta,
-    },
+    scope: [project ?? 'all watched projects', release ? `release ${release.name}` : undefined]
+      .filter(Boolean)
+      .join(', '),
+    ...(release
+      ? {
+          release: { name: release.name, dates: release.dates },
+          releaseNote: `Only dependencies whose blocked item ships in release ${release.name} (${release.dates.join(', ')}); the counts are for this release.`,
+        }
+      : {}),
+    counts: release
+      ? {
+          critical: rows.filter((r) => r.severity === 'critical').length,
+          high: rows.filter((r) => r.severity === 'high').length,
+          watch: rows.filter((r) => r.severity === 'watch').length,
+          noEta: rows.filter((r) => r.severity === 'no-eta').length,
+        }
+      : {
+          critical: data.counters.critical,
+          high: data.counters.high,
+          watch: data.counters.watch,
+          noEta: data.counters.noEta,
+        },
     shown: Math.min(rows.length, limit),
     dependencies: rows.slice(0, limit).map((r) =>
       strip({
@@ -185,6 +253,8 @@ export async function listAtRiskDependencies(payload: unknown, deps: DashboardDe
         accepted: r.accepted || undefined,
       }),
     ),
-    note: 'Counts cover the whole site. Watch-level items get no Jira comment but are listed here.',
+    note: release
+      ? 'Watch-level items get no Jira comment but are listed here.'
+      : 'Counts cover the whole site. Watch-level items get no Jira comment but are listed here.',
   };
 }

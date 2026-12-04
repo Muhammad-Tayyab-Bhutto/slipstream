@@ -64,7 +64,7 @@ modules:
       name: List at-risk dependencies
       function: listAtRiskFn
       actionVerb: GET
-      description: 'Read-only. Lists the worst cross-team dependencies on the site, worst first, with counts per level. Use for what is at risk, what to look at first, or the status of a project.'
+      description: 'Read-only. Lists the worst cross-team dependencies on the site, worst first, with counts per level. Use for what is at risk, what to look at first, the status of a project, or what is at risk for a release.'
       inputs:
         project:
           title: Project key
@@ -81,6 +81,11 @@ modules:
           type: integer
           required: false
           description: How many dependencies to return, 1 to 20. Default 10.
+        release:
+          title: Release
+          type: string
+          required: false
+          description: Only dependencies whose blocked item ships in this release, by version name (for example 4.2) or release date. Leave empty for all releases.
     - key: get-impact-chain
       name: Get impact chain
       function: getImpactChainFn

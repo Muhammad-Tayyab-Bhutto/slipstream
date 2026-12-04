@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { resetDemo, rewindSlip, simulateSlip } from '../../src/demo/actions';
+import {
+  deleteDemoAlertComments,
+  resetDemo,
+  rewindSlip,
+  simulateSlip,
+} from '../../src/demo/actions';
 import type { DemoActionDeps } from '../../src/demo/actions';
 import { runSeed } from '../../src/demo/seed';
 import { CompositeTeamResolver, JiraFallbackResolver } from '../../src/teams';
@@ -125,5 +130,44 @@ describe('resetDemo', () => {
     const { deps, site } = await loaded();
     await site.repos.meta.demo.delete();
     expect((await resetDemo(deps)).ok).toBe(true);
+  });
+});
+
+describe('deleteDemoAlertComments', () => {
+  it('deletes only Slipstream alert comments written by the app, on the given issues', async () => {
+    const deleted: string[] = [];
+    const comments: Record<string, unknown[]> = {
+      '101': [
+        {
+          id: 'a',
+          author: { accountType: 'app' },
+          body: { content: [{ text: 'Slipstream: a blocker of this issue slipped' }] },
+        },
+        {
+          id: 'b',
+          author: { accountType: 'atlassian' },
+          body: { content: [{ text: 'Slipstream: a human quoting it' }] },
+        },
+        {
+          id: 'c',
+          author: { accountType: 'app' },
+          body: { content: [{ text: 'Another app comment' }] },
+        },
+      ],
+      '102': [],
+    };
+    const jira = {
+      get: async (path: string) => {
+        const id = /issue\/(\d+)\/comment/.exec(path)?.[1] ?? '';
+        return { ok: true as const, status: 200, data: { comments: comments[id] ?? [] } };
+      },
+      delete: async (path: string) => {
+        deleted.push(path);
+        return { ok: true as const, status: 204, data: undefined };
+      },
+    } as unknown as Parameters<typeof deleteDemoAlertComments>[0];
+    const n = await deleteDemoAlertComments(jira, ['101', '102']);
+    expect(n).toBe(1);
+    expect(deleted).toEqual(['/rest/api/3/issue/101/comment/a']);
   });
 });

@@ -16,9 +16,9 @@ The demo data (projects SLIPPLAT, SLIPPAY and SLIPMOB) is already loaded and at 
 ## 1. Demo tab
 
 1. Open the settings page. Click the **Demo** tab.
-   - Expected: a green label **ready**, and the text "SLIPPLAT-1 (Auth token service v2) is planned (sprint 1)."
+   - Expected: a green label **ready**, and the text "SLIPPLAT-1 (Auth token service v2) is planned for sprint 1."
 2. Click **Simulate slip (to S3)**. Wait for the message.
-   - Expected: a green message like "SLIPPLAT-1 moved to sprint 3. 2 alert comment(s) posted." The text above the buttons now says "slipped to sprint 3".
+   - Expected: a green message like "SLIPPLAT-1 moved to sprint 3. 2 alert comments posted." The text above the buttons now says "has slipped to sprint 3".
 3. Leave the demo at this step: checks 2, 3 and 4 need it.
 
 **Paste back:** `1: ok`, or `1: step <number> showed <what you saw>`

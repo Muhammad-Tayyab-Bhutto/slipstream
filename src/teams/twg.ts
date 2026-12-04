@@ -27,7 +27,8 @@ export const TEAM_MEMBERS_QUERY = `query slip_teamMembers($teamAri: ID!) {
   }
 }`;
 
-export const ECHO_QUERY = 'query { echo(myString: "slipstream") }';
+/** Operation names must look like company_operation (company >= 3 chars, operation >= 4). */
+export const ECHO_QUERY = 'query slip_echoCheck { echo(myString: "slipstream") }';
 
 export const userAri = (accountId: string) => `ari:cloud:identity::user/${accountId}`;
 /** Account id from a user ARI (`ari:cloud:identity::user/<accountId>`); a bare id is returned as is. */
@@ -132,16 +133,22 @@ export type TwgState = 'connected' | 'empty-or-no-scope' | 'no-user-context' | '
 export async function probeTwg(
   query: TwgQuery,
   accountId: string | undefined,
-): Promise<{ state: TwgState; teams: number }> {
+): Promise<{ state: TwgState; teams: number; detail?: string }> {
   if (!accountId) return { state: 'no-user-context', teams: 0 };
+  // Short reason for the settings page and logs; GraphQL error text never carries user data here.
+  const reason = (e: unknown) =>
+    String((e as { message?: unknown })?.message ?? e ?? 'unknown').slice(0, 160);
   try {
     const echo = await query(ECHO_QUERY);
-    if (!echo.data || echo.errors?.length) return { state: 'error', teams: 0 };
-    const teams = parseTeams(await query(USER_TEAMS_QUERY, { userId: userAri(accountId) }));
+    if (!echo.data || echo.errors?.length)
+      return { state: 'error', teams: 0, detail: reason(echo.errors?.[0] ?? 'no data returned') };
+    const res = await query(USER_TEAMS_QUERY, { userId: userAri(accountId) });
+    if (res.errors?.length) return { state: 'error', teams: 0, detail: reason(res.errors[0]) };
+    const teams = parseTeams(res);
     return teams.length > 0
       ? { state: 'connected', teams: teams.length }
       : { state: 'empty-or-no-scope', teams: 0 };
-  } catch {
-    return { state: 'error', teams: 0 };
+  } catch (e) {
+    return { state: 'error', teams: 0, detail: reason(e) };
   }
 }
