@@ -14,9 +14,9 @@ import type { ActionResult, DemoStatusData } from '../../shared/dto';
 
 const POLL_MS = 3000;
 const STEP_TEXT: Record<'S1' | 'S3' | 'S4', string> = {
-  S1: 'planned (sprint 1)',
-  S3: 'slipped to sprint 3',
-  S4: 'slipped to sprint 4',
+  S1: 'is planned for sprint 1',
+  S3: 'has slipped to sprint 3',
+  S4: 'has slipped to sprint 4',
 };
 
 /** The Demo tab: load the three demo projects, walk the slip, rewind, remove everything. */
@@ -110,7 +110,7 @@ export function DemoTab({ onSettingsChanged }: { onSettingsChanged: () => void }
       ) : null}
       {ready ? (
         <Stack space="space.150">
-          <Text>{`SLIPPLAT-1 (Auth token service v2) is ${STEP_TEXT[status.step ?? 'S1']}.`}</Text>
+          <Text>{`SLIPPLAT-1 (Auth token service v2) ${STEP_TEXT[status.step ?? 'S1']}.`}</Text>
           <Inline space="space.100">
             <Button
               appearance="primary"
@@ -127,6 +127,7 @@ export function DemoTab({ onSettingsChanged }: { onSettingsChanged: () => void }
             >
               Rewind
             </Button>
+            {busy ? <Spinner size="small" label="Working" /> : null}
           </Inline>
           <Text>
             Each slip moves SLIPPLAT-1 to a later sprint. Slipstream finds the blocked stories,

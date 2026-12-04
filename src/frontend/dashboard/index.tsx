@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import ForgeReconciler, {
+  BarChart,
   Button,
   DynamicTable,
   EmptyState,
@@ -19,7 +20,7 @@ import ForgeReconciler, {
 import { invoke } from '@forge/bridge';
 import type { DashboardData, DashboardFilters, SeverityName } from '../../shared/dto';
 import { etaText, slipText } from '../../shared/view';
-import { SeverityBadge } from '../shared/components';
+import { SeverityBadge, TabBody } from '../shared/components';
 
 interface Response {
   data: DashboardData;
@@ -81,6 +82,77 @@ function GettingStarted({ onDismiss, watched }: { onDismiss: () => void; watched
   );
 }
 
+/** Team-to-team matrix: rows block, columns are blocked; each cell shows the worst level and the count. */
+function TeamMatrix({ matrix }: { matrix: DashboardData['matrix'] }) {
+  const blocking = [...new Set(matrix.map((m) => m.blocking))].sort();
+  const blocked = [...new Set(matrix.map((m) => m.blocked))].sort();
+  const cell = (a: string, b: string) => matrix.find((m) => m.blocking === a && m.blocked === b);
+  return (
+    <Stack space="space.100">
+      <Text>Rows are the teams whose work is late; columns are the teams waiting on it.</Text>
+      <DynamicTable
+        caption="Who is blocking whom"
+        head={{
+          cells: [
+            { key: 'team', content: 'Blocking team' },
+            ...blocked.map((b) => ({ key: b, content: `${b} waits` })),
+          ],
+        }}
+        rows={blocking.map((a) => ({
+          key: a,
+          cells: [
+            { key: 'team', content: <Text weight="bold">{a}</Text> },
+            ...blocked.map((b) => {
+              const m = cell(a, b);
+              return {
+                key: b,
+                content: m ? (
+                  <Inline space="space.075" alignBlock="center">
+                    <SeverityBadge severity={m.worst} />
+                    <Text>{`${m.count} dependenc${m.count === 1 ? 'y' : 'ies'}`}</Text>
+                  </Inline>
+                ) : (
+                  <Text>{a === b ? '' : '—'}</Text>
+                ),
+              };
+            }),
+          ],
+        }))}
+      />
+    </Stack>
+  );
+}
+
+/** Slips per day for the last 14 days, as a bar chart with a one-line summary. */
+function SlipTimeline({ timeline }: { timeline: DashboardData['timeline'] }) {
+  const slips = timeline.reduce((a, t) => a + t.count, 0);
+  const atRisk = timeline.reduce((a, t) => a + t.atRisk, 0);
+  if (slips === 0) {
+    return (
+      <EmptyState
+        header="No slips in the last 14 days"
+        description="When a watched blocker's date, sprint or version moves later, the day shows up here."
+      />
+    );
+  }
+  const latest = [...timeline].reverse().find((t) => t.count > 0);
+  return (
+    <Stack space="space.150">
+      <Text>
+        {`${slips} slip${slips === 1 ? '' : 's'} in the last 14 days, ${atRisk} put cross-team work at risk. Most recent: ${latest?.day ?? ''}.`}
+      </Text>
+      <BarChart
+        data={timeline.map((t) => [t.day.slice(5), t.count])}
+        xAccessor={0}
+        yAccessor={1}
+        title="Slips per day"
+        width={900}
+        height={260}
+      />
+    </Stack>
+  );
+}
+
 function App() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [filters, setFilters] = useState<DashboardFilters>({ sort: 'severity', page: 0 });
@@ -125,7 +197,7 @@ function App() {
 
   return (
     <Stack space="space.250">
-      {!dismissed ? (
+      {!dismissed && data.setup.watchedProjects === 0 ? (
         <GettingStarted
           watched={data.setup.watchedProjects}
           onDismiss={() => {
@@ -159,181 +231,172 @@ function App() {
         </TabList>
 
         <TabPanel>
-          <Stack space="space.200">
-            <Inline space="space.200" shouldWrap>
-              <Select
-                inputId="f-team"
-                placeholder="Team"
-                options={teams}
-                onChange={(o: Option | null) => change({ team: o?.value || undefined })}
-              />
-              <Select
-                inputId="f-project"
-                placeholder="Project"
-                options={projects}
-                onChange={(o: Option | null) => change({ project: o?.value || undefined })}
-              />
-              <Select
-                inputId="f-severity"
-                placeholder="Severity"
-                options={SEVERITIES}
-                onChange={(o: Option | null) =>
-                  change({ severity: (o?.value || undefined) as SeverityName | undefined })
-                }
-              />
-              <Select
-                inputId="f-release"
-                placeholder="Release"
-                options={releases}
-                onChange={(o: Option | null) => change({ release: o?.value || undefined })}
-              />
-              <Select
-                inputId="f-sort"
-                placeholder="Sort"
-                options={SORTS}
-                onChange={(o: Option | null) =>
-                  change({ sort: (o?.value as 'severity' | 'date') || 'severity' })
-                }
-              />
-            </Inline>
-            {data.rows.length === 0 ? (
+          <TabBody>
+            <Stack space="space.200">
+              <Inline space="space.200" shouldWrap>
+                <Select
+                  inputId="f-team"
+                  placeholder="Team"
+                  options={teams}
+                  onChange={(o: Option | null) => change({ team: o?.value || undefined })}
+                />
+                <Select
+                  inputId="f-project"
+                  placeholder="Project"
+                  options={projects}
+                  onChange={(o: Option | null) => change({ project: o?.value || undefined })}
+                />
+                <Select
+                  inputId="f-severity"
+                  placeholder="Severity"
+                  options={SEVERITIES}
+                  onChange={(o: Option | null) =>
+                    change({ severity: (o?.value || undefined) as SeverityName | undefined })
+                  }
+                />
+                <Select
+                  inputId="f-release"
+                  placeholder="Release"
+                  options={releases}
+                  onChange={(o: Option | null) => change({ release: o?.value || undefined })}
+                />
+                <Select
+                  inputId="f-sort"
+                  placeholder="Sort"
+                  options={SORTS}
+                  onChange={(o: Option | null) =>
+                    change({ sort: (o?.value as 'severity' | 'date') || 'severity' })
+                  }
+                />
+              </Inline>
+              {data.rows.length === 0 ? (
+                <EmptyState
+                  header={
+                    data.setup.hasData
+                      ? 'No dependencies match these filters'
+                      : data.setup.watchedProjects > 0
+                        ? '✅ All clear: nothing is at risk'
+                        : 'No at-risk dependencies yet'
+                  }
+                  description={
+                    data.setup.hasData
+                      ? 'Clear a filter to see more.'
+                      : data.setup.watchedProjects > 0
+                        ? `No cross-team dependency is at risk across the ${data.setup.watchedProjects} watched project${data.setup.watchedProjects === 1 ? '' : 's'}. When a blocker slips, the teams it blocks get an alert, and the risk shows up here.`
+                        : 'Watch some projects in Slipstream settings, link issues with "blocks", and risky ones appear here. You can also load the demo data from settings.'
+                  }
+                />
+              ) : (
+                <Stack space="space.100">
+                  <DynamicTable
+                    caption="At-risk cross-team dependencies"
+                    head={{
+                      cells: [
+                        'Severity',
+                        'Blocker',
+                        'Blocked',
+                        'Teams',
+                        'Blocker ETA',
+                        'Planned',
+                        'Release',
+                        'Last slip',
+                      ].map((t) => ({ key: t, content: t })),
+                    }}
+                    rows={data.rows.map((r) => ({
+                      key: `${r.blockerKey}>${r.dependentKey}`,
+                      cells: [
+                        { key: 'sev', content: <SeverityBadge severity={r.severity} /> },
+                        {
+                          key: 'blocker',
+                          content: (
+                            <Stack>
+                              <Link href={r.blockerUrl ?? `/browse/${r.blockerKey}`} openNewTab>
+                                {r.blockerKey}
+                              </Link>
+                              <Text>{r.blockerSummary}</Text>
+                            </Stack>
+                          ),
+                        },
+                        {
+                          key: 'dependent',
+                          content: (
+                            <Stack>
+                              <Link href={r.dependentUrl ?? `/browse/${r.dependentKey}`} openNewTab>
+                                {r.dependentKey}
+                              </Link>
+                              <Text>{r.dependentSummary}</Text>
+                            </Stack>
+                          ),
+                        },
+                        {
+                          key: 'teams',
+                          content: <Text>{`${r.blockerTeam} → ${r.dependentTeam}`}</Text>,
+                        },
+                        {
+                          key: 'eta',
+                          content: (
+                            <Text>
+                              {r.blockerEta ? etaText(r.blockerEta, r.projectedVia) : 'No ETA'}
+                            </Text>
+                          ),
+                        },
+                        { key: 'planned', content: <Text>{r.dependentEta ?? ''}</Text> },
+                        { key: 'release', content: <Text>{r.release ?? ''}</Text> },
+                        {
+                          key: 'slip',
+                          content: (
+                            <Text>
+                              {slipText(r.slip) ?? (r.stale ? 'No updates for a while' : '')}
+                            </Text>
+                          ),
+                        },
+                      ],
+                    }))}
+                  />
+                  <Inline space="space.100" alignBlock="center">
+                    <Button
+                      isDisabled={data.page <= 0}
+                      onClick={() => change({ page: data.page - 1 })}
+                    >
+                      Previous
+                    </Button>
+                    <Text>{`Page ${data.page + 1} of ${pages} (${data.total} dependencies)`}</Text>
+                    <Button
+                      isDisabled={data.page + 1 >= pages}
+                      onClick={() => change({ page: data.page + 1 })}
+                    >
+                      Next
+                    </Button>
+                  </Inline>
+                  {data.capped ? (
+                    <Text>
+                      Showing the worst dependencies first; the rest are not loaded to keep this
+                      page fast.
+                    </Text>
+                  ) : null}
+                </Stack>
+              )}
+            </Stack>
+          </TabBody>
+        </TabPanel>
+
+        <TabPanel>
+          <TabBody>
+            {data.matrix.length === 0 ? (
               <EmptyState
-                header={
-                  data.setup.hasData
-                    ? 'No dependencies match these filters'
-                    : 'No at-risk dependencies yet'
-                }
-                description={
-                  data.setup.hasData
-                    ? 'Clear a filter to see more.'
-                    : 'Watch some projects in Slipstream settings, link issues with "blocks", and risky ones appear here. You can also load the demo data from settings.'
-                }
+                header="No team is blocking another at risk"
+                description="When a team's work puts another team's work at risk, it shows up here."
               />
             ) : (
-              <Stack space="space.100">
-                <DynamicTable
-                  caption="At-risk cross-team dependencies"
-                  head={{
-                    cells: [
-                      'Severity',
-                      'Blocker',
-                      'Blocked',
-                      'Teams',
-                      'Blocker ETA',
-                      'Planned',
-                      'Release',
-                      'Last slip',
-                    ].map((t) => ({ key: t, content: t })),
-                  }}
-                  rows={data.rows.map((r) => ({
-                    key: `${r.blockerKey}>${r.dependentKey}`,
-                    cells: [
-                      { key: 'sev', content: <SeverityBadge severity={r.severity} /> },
-                      {
-                        key: 'blocker',
-                        content: (
-                          <Stack>
-                            <Link href={r.blockerUrl ?? `/browse/${r.blockerKey}`} openNewTab>
-                              {r.blockerKey}
-                            </Link>
-                            <Text>{r.blockerSummary}</Text>
-                          </Stack>
-                        ),
-                      },
-                      {
-                        key: 'dependent',
-                        content: (
-                          <Stack>
-                            <Link href={r.dependentUrl ?? `/browse/${r.dependentKey}`} openNewTab>
-                              {r.dependentKey}
-                            </Link>
-                            <Text>{r.dependentSummary}</Text>
-                          </Stack>
-                        ),
-                      },
-                      {
-                        key: 'teams',
-                        content: <Text>{`${r.blockerTeam} → ${r.dependentTeam}`}</Text>,
-                      },
-                      {
-                        key: 'eta',
-                        content: (
-                          <Text>
-                            {r.blockerEta ? etaText(r.blockerEta, r.projectedVia) : 'No ETA'}
-                          </Text>
-                        ),
-                      },
-                      { key: 'planned', content: <Text>{r.dependentEta ?? ''}</Text> },
-                      { key: 'release', content: <Text>{r.release ?? ''}</Text> },
-                      {
-                        key: 'slip',
-                        content: (
-                          <Text>
-                            {slipText(r.slip) ?? (r.stale ? 'No updates for a while' : '')}
-                          </Text>
-                        ),
-                      },
-                    ],
-                  }))}
-                />
-                <Inline space="space.100" alignBlock="center">
-                  <Button
-                    isDisabled={data.page <= 0}
-                    onClick={() => change({ page: data.page - 1 })}
-                  >
-                    Previous
-                  </Button>
-                  <Text>{`Page ${data.page + 1} of ${pages} (${data.total} dependencies)`}</Text>
-                  <Button
-                    isDisabled={data.page + 1 >= pages}
-                    onClick={() => change({ page: data.page + 1 })}
-                  >
-                    Next
-                  </Button>
-                </Inline>
-                {data.capped ? (
-                  <Text>
-                    Showing the worst dependencies first; the rest are not loaded to keep this page
-                    fast.
-                  </Text>
-                ) : null}
-              </Stack>
+              <TeamMatrix matrix={data.matrix} />
             )}
-          </Stack>
+          </TabBody>
         </TabPanel>
 
         <TabPanel>
-          {data.matrix.length === 0 ? (
-            <EmptyState
-              header="No team is blocking another at risk"
-              description="When a team's work puts another team's work at risk, it shows up here."
-            />
-          ) : (
-            <Stack space="space.100">
-              {data.matrix.map((m) => (
-                <Inline key={`${m.blocking}>${m.blocked}`} space="space.100" alignBlock="center">
-                  <SeverityBadge severity={m.worst} />
-                  <Text>{`${m.blocking} blocks ${m.blocked}: ${m.count} dependenc${m.count === 1 ? 'y' : 'ies'}`}</Text>
-                </Inline>
-              ))}
-            </Stack>
-          )}
-        </TabPanel>
-
-        <TabPanel>
-          <Stack space="space.050">
-            {data.timeline.map((t) => (
-              <Inline key={t.day} space="space.100" alignBlock="center">
-                <Text>{t.day}</Text>
-                <Text>{t.count === 0 ? '·' : '█'.repeat(Math.min(t.count, 30))}</Text>
-                <Text>
-                  {t.count === 0
-                    ? 'no slips'
-                    : `${t.count} slip${t.count === 1 ? '' : 's'}${t.atRisk ? `, ${t.atRisk} put something at risk` : ''}`}
-                </Text>
-              </Inline>
-            ))}
-          </Stack>
+          <TabBody>
+            <SlipTimeline timeline={data.timeline} />
+          </TabBody>
         </TabPanel>
       </Tabs>
     </Stack>

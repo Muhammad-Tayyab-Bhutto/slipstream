@@ -107,11 +107,49 @@ describe('list-at-risk-dependencies', () => {
     expect(one.dependencies).toHaveLength(1);
     expect(JSON.stringify(one.dependencies[0])).toContain('SLIPMOB');
   });
-  it.each([{ project: 'not a key!' }, { minSeverity: 'urgent' }, { limit: 0 }, { limit: 'x' }])(
-    'rejects %j without reading anything',
-    async (input) => {
-      const site = await slippedSite();
-      expect(await listAtRiskDependencies(input, site.dashboard)).toMatchObject({ ok: false });
-    },
-  );
+  it('filters by release, given as a version name or a date', async () => {
+    const site = await slippedSite();
+    const all = await listAtRiskDependencies({}, site.dashboard);
+    if (!all.ok || !('dependencies' in all)) throw new Error('failed');
+    const date = all.dependencies.find((d) => d.release)?.release;
+    expect(date).toBeDefined();
+    const byDate = await listAtRiskDependencies({ release: date }, site.dashboard);
+    if (!byDate.ok || !('dependencies' in byDate)) throw new Error('failed');
+    expect(byDate.dependencies.length).toBeGreaterThan(0);
+    expect(byDate.dependencies.every((d) => d.release === date)).toBe(true);
+
+    const versions = [
+      { name: '4.2', releaseDate: date },
+      { name: '4.3', releaseDate: '2099-01-01' },
+    ];
+    const jira = {
+      ...site.dashboard.jira,
+      get: (async (path: string) =>
+        path.endsWith('/versions')
+          ? { ok: true as const, status: 200, data: versions }
+          : site.dashboard.jira.get(path)) as typeof site.dashboard.jira.get,
+    };
+    const deps = {
+      ...site.dashboard,
+      jira,
+      settings: { ...site.dashboard.settings, projects: ['SLIPPAY'] },
+    };
+    const byName = await listAtRiskDependencies({ release: 'Release 4.2' }, deps);
+    if (!byName.ok || !('dependencies' in byName)) throw new Error('failed');
+    expect(byName.scope).toContain('release 4.2');
+    expect(byName.dependencies.map((d) => d.blocked)).toEqual(
+      byDate.dependencies.map((d) => d.blocked),
+    );
+    expect(await listAtRiskDependencies({ release: '9.9' }, deps)).toMatchObject({ ok: false });
+  });
+  it.each([
+    { project: 'not a key!' },
+    { minSeverity: 'urgent' },
+    { limit: 0 },
+    { limit: 'x' },
+    { release: 42 },
+  ])('rejects %j without reading anything', async (input) => {
+    const site = await slippedSite();
+    expect(await listAtRiskDependencies(input, site.dashboard)).toMatchObject({ ok: false });
+  });
 });

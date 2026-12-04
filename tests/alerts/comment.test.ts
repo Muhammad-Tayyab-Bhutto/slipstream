@@ -52,6 +52,19 @@ describe('buildAlertComment', () => {
     expect(flat(doc)).toContain('"href":"https://x.atlassian.net/browse/SLIPPLAT-1"');
   });
 
+  it('says "slipped" only when a blocker date moved, and "puts this issue at risk" for a new link', () => {
+    expect(plain(buildAlertComment({ items: [item()] }))).toContain(
+      'a blocker of this issue slipped',
+    );
+    const newLink = plain(
+      buildAlertComment({ items: [item({ fromEta: undefined, severity: 'high' })] }),
+    );
+    expect(newLink).toContain('a blocker puts this issue at risk');
+    expect(newLink).not.toContain('slipped');
+    const sameDate = plain(buildAlertComment({ items: [item({ fromEta: '2026-12-31' })] }));
+    expect(sameDate).toContain('a blocker puts this issue at risk');
+  });
+
   it('shows severity as a word as well as an emoji', () => {
     for (const [s, word] of [
       ['critical', 'Critical'],

@@ -77,6 +77,36 @@ export async function simulateSlip(deps: DemoActionDeps): Promise<DemoActionResu
   };
 }
 
+interface CommentPage {
+  comments?: { id: string; author?: { accountType?: string }; body?: unknown }[];
+}
+
+/**
+ * Delete the alert comments Slipstream posted on the demo issues, so a rewound demo starts clean
+ * and repeated runs do not pile up stale comments. Only demo issues, only comments written by the
+ * app whose text starts with "Slipstream:". Best effort: a failure leaves the comment in place.
+ */
+export async function deleteDemoAlertComments(
+  jira: JiraClient,
+  issueIds: string[],
+): Promise<number> {
+  let deleted = 0;
+  for (const id of issueIds) {
+    const page = await jira.get<CommentPage>(
+      jiraPath`/rest/api/3/issue/${id}/comment?maxResults=100&orderBy=-created`,
+    );
+    if (!page.ok) continue;
+    for (const c of page.data?.comments ?? []) {
+      const byApp = c.author?.accountType === 'app';
+      const ours = JSON.stringify(c.body ?? '').includes('Slipstream:');
+      if (!byApp || !ours) continue;
+      const del = await jira.delete(jiraPath`/rest/api/3/issue/${id}/comment/${c.id}`);
+      if (del.ok) deleted += 1;
+    }
+  }
+  return deleted;
+}
+
 /** Put SLIPPLAT-1 back in its first sprint and forget the alerts, so the walkthrough can run again. */
 export async function rewindSlip(deps: DemoActionDeps): Promise<DemoActionResult> {
   const state = await readyState(deps);
@@ -85,6 +115,7 @@ export async function rewindSlip(deps: DemoActionDeps): Promise<DemoActionResult
   const failure = await moveTarget(deps, state, 'S1');
   if (failure) return { ok: false, message: failure, step: state.slipStep };
   const ids = Object.values(state.issues);
+  await deleteDemoAlertComments(deps.jira, ids);
   await repos.alerts.clearForDependents(ids);
   for (const id of ids) await repos.meta.clearReevalMarker(id);
   const targetId = state.issues[SLIP_TARGET] as string;

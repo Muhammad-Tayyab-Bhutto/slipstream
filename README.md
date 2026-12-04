@@ -129,11 +129,11 @@ Slipstream makes no calls outside Atlassian. Logs contain no names, emails, acco
 
 The **Slipstream** agent (`rovo:agent`) uses three read-only actions:
 
-| Action                      | Input                                            | Returns                                                                                                                  |
-| --------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `get-dependency-risk`       | `issueKey` (or the item you are viewing)         | What blocks the item and what it blocks, with each link's risk level, dates, owners and teams, plus a plain explanation. |
-| `list-at-risk-dependencies` | `project`, `minSeverity`, `limit` (all optional) | The worst cross-team dependencies first, with the count for each level.                                                  |
-| `get-impact-chain`          | `issueKey`                                       | Everything downstream, level by level, and the teams affected.                                                           |
+| Action                      | Input                                                       | Returns                                                                                                                      |
+| --------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `get-dependency-risk`       | `issueKey` (or the item you are viewing)                    | What blocks the item and what it blocks, with each link's risk level, dates, owners and teams, plus a plain explanation.     |
+| `list-at-risk-dependencies` | `project`, `minSeverity`, `limit`, `release` (all optional) | The worst cross-team dependencies first, with the count for each level. With `release` (for example 4.2), only that release. |
+| `get-impact-chain`          | `issueKey`                                                  | Everything downstream, level by level, and the teams affected.                                                               |
 
 The agent uses only what these actions return. It never changes anything, and when asked it drafts (but does not send) a message to the blocker's owner. Inputs come from an LLM, so they are validated, and bad input gets a plain `{ok:false}` message. Access is always decided by Jira, as the asking user. The panel's **Explain risk** button always shows a deterministic explanation. **Ask the Slipstream agent** appears only when Rovo is on.
 

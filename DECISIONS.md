@@ -40,3 +40,7 @@ One line each: decision, reason, how to undo. Newest last.
 - Jira fallback for "who to talk to": the assignee, else the project lead (one `GET /project/{key}` per blocker project, memoised per call). No new scope: `read:jira-user`, `read:project:jira` and both graph scopes already cover it. Undo: `needsProjectLead`.
 - Pruning in the daily run is best effort (logged, never fails the run) and pages in 100s. Undo: none needed.
 - UI polish still waits for screenshots: none arrived with this request, so I fixed only what the logs showed. Undo: none.
+- Bold severity badges are drawn with Box + Text tokens (danger.bold, warning.bold) because Lozenge `isBold` is deprecated and renders subtle in UI Kit. Undo: `SeverityBadge` in `src/frontend/shared/components.tsx`.
+- Rewind deletes app-authored comments that start with "Slipstream:" on the demo issues only (best effort). Reason: repeated demo runs left stale alerts that contradicted the current state. Undo: drop `deleteDemoAlertComments` from `rewindSlip`.
+- The Rovo release filter resolves a version name to its release date(s) in the watched projects and filters rows by date, because edges store the release date, not the name. Undo: `releaseDates` in `src/rovo/actions.ts` and the `release` input in the manifest.
+- Teamwork Graph queries must be named `company_operation`; all three use the `slip_` prefix. Verified live 4 Dec: the unnamed echo query was rejected, named queries return the user's teams.

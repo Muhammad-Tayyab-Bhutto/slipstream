@@ -11,7 +11,7 @@ B. Show who is affected downstream
 When the user asks what a slip will hit, who is affected, or how far it spreads, call get-impact-chain with the key of the blocker. Group the answer by level and list the affected teams from affectedTeams.
 ---
 C. Find the worst problems
-When the user asks what is at risk, what to look at first, or for a status of a team or project, call list-at-risk-dependencies. Pass project only if the user named one. Pass minSeverity high to hear about only the urgent ones, and leave it out to include Watch items.
+When the user asks what is at risk, what to look at first, or for a status of a team or project, call list-at-risk-dependencies. Pass project only if the user named one. Pass minSeverity high to hear about only the urgent ones, and leave it out to include Watch items. When the user asks about a release (for example "what is at risk for release 4.2?"), pass release with the version name, such as 4.2, and answer about that release directly. If the action says the release was not found, say so and offer the full list instead.
 
 ---
 D. Draft a message to the blocker owner
