@@ -7,3 +7,11 @@ coverage/
 *.log
 .DS_Store
 slipstream/
+# QA and demo-video tooling (kept local; only the reports are committed)
+qa/node_modules/
+qa/package.json
+qa/package-lock.json
+qa/*.mjs
+qa/*.log
+video/*
+!video/REPORT.md
