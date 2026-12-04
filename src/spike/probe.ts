@@ -11,6 +11,9 @@ import { getDashboard } from '../services/dashboard';
 import { ensureFieldIds } from '../analysis/fields';
 import { CompositeTeamResolver, JiraFallbackResolver } from '../teams';
 import { createRepos } from '../storage';
+import { rewindSlip, simulateSlip } from '../demo/actions';
+import { demoStatus, requestLoad, requestReset } from '../demo/runner';
+import { buildDemoDeps } from '../demo/wire';
 
 type Query = Record<string, string[]>;
 const one = (q: Query, k: string): string => q[k]?.[0] ?? '';
@@ -573,6 +576,34 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
           withQuery('/rest/agile/1.0/board', { projectKeyOrId: one(q, 'key') }),
         );
         report({ project: r.ok ? [r.data.id, r.data.key] : r, boards: b });
+        break;
+      }
+      case 'demostatus':
+        report(await demoStatus(createRepos(createForgeStorage())));
+        break;
+      case 'demoload':
+      case 'demoslip':
+      case 'demorewind':
+      case 'demoreset': {
+        const d = await buildDemoDeps({ deadlineMs: 20_000, maxRequests: 200 });
+        const repos = d.actions.consumer.repos;
+        if (op === 'demoload') {
+          let lead = one(q, 'lead');
+          if (!lead) {
+            const users = await client.get<
+              { accountId: string; accountType?: string; active?: boolean }[]
+            >('/rest/api/3/users/search?maxResults=50');
+            lead = users.ok
+              ? (users.data.find((u) => u.accountType === 'atlassian' && u.active)?.accountId ?? '')
+              : '';
+          }
+          report({
+            lead: lead ? 'found' : 'missing',
+            result: lead ? await requestLoad(lead, { ...d, repos }) : undefined,
+          });
+        } else if (op === 'demoslip') report(await simulateSlip(d.actions));
+        else if (op === 'demorewind') report(await rewindSlip(d.actions));
+        else report(await requestReset({ ...d, repos }));
         break;
       }
       case 'kvs':

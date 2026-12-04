@@ -18,6 +18,7 @@ import ForgeReconciler, {
   Textfield,
 } from '@forge/react';
 import { invoke, rovo } from '@forge/bridge';
+import { DemoTab } from './demo';
 import type { SaveResult, SettingsData } from '../../shared/dto';
 
 type Settings = SettingsData['settings'];
@@ -138,6 +139,7 @@ function App() {
           <Tab>What to watch</Tab>
           <Tab>Thresholds and alerts</Tab>
           <Tab>Integrations</Tab>
+          <Tab>Demo</Tab>
         </TabList>
 
         <TabPanel>
@@ -324,6 +326,9 @@ function App() {
             </Inline>
             <Text>{`Dependencies tracked right now: ${data.status.watchedEdges}`}</Text>
           </Stack>
+        </TabPanel>
+        <TabPanel>
+          <DemoTab onSettingsChanged={() => void fetchSettings()} />
         </TabPanel>
       </Tabs>
 

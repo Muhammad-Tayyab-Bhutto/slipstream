@@ -3,6 +3,9 @@ import { ensureFieldIds } from '../analysis/fields';
 import { createJiraClient } from '../jira/client';
 import { createFallbackClient } from '../jira/fallback';
 import { forgeRequester } from '../jira/forge';
+import { rewindSlip, simulateSlip } from '../demo/actions';
+import { demoStatus, requestLoad, requestReset } from '../demo/runner';
+import { buildDemoDeps } from '../demo/wire';
 import { acceptRisk, notifyOwner } from '../services/actions';
 import { getDashboard } from '../services/dashboard';
 import { getPanelData } from '../services/panel';
@@ -177,4 +180,59 @@ resolver.define('listProjects', async (req) => {
   return listProjects(((req.payload ?? {}) as { query?: string }).query ?? '', { jira: d.jira });
 });
 
+/**
+ * Demo controls. The settings page is a Jira admin page, so only admins can reach it. The check
+ * below only turns someone away when Jira positively says they are not an admin.
+ */
+async function denyUnlessAdmin(): Promise<ActionResult | undefined> {
+  const user = createJiraClient({ request: forgeRequester('user'), maxAttempts: 1 });
+  const r = await user.get<{ permissions?: { ADMINISTER?: { havePermission?: boolean } } }>(
+    '/rest/api/3/mypermissions?permissions=ADMINISTER',
+  );
+  if (r.ok && r.data.permissions?.ADMINISTER?.havePermission === false)
+    return { ok: false, message: 'Only a Jira administrator can change the demo data.' };
+  return undefined;
+}
+const accountIdOf = (req: unknown) =>
+  (req as { context?: { accountId?: string } }).context?.accountId ?? '';
+resolver.define('getDemoState', async () => {
+  const repos = createRepos(createForgeStorage());
+  return demoStatus(repos);
+});
+resolver.define('demoLoad', async (req): Promise<ActionResult> => {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+  const accountId = accountIdOf(req);
+  if (!accountId) return { ok: false, message: 'Could not tell who you are. Reload the page.' };
+  const d = await buildDemoDeps({ deadlineMs: 15_000, maxRequests: 20 });
+  return requestLoad(accountId, { ...d, repos: d.actions.consumer.repos });
+});
+resolver.define('demoSlip', async (): Promise<ActionResult> => {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+  const d = await buildDemoDeps({ deadlineMs: 20_000, maxRequests: 150 });
+  const r = await simulateSlip(d.actions);
+  return {
+    ok: r.ok,
+    message: r.ok
+      ? `SLIPPLAT-1 moved to ${r.step === 'S3' ? 'sprint 3' : 'sprint 4'}. ${r.commentsPosted ?? 0} alert comment(s) posted.`
+      : (r.message ?? 'Could not simulate the slip.'),
+  };
+});
+resolver.define('demoRewind', async (): Promise<ActionResult> => {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+  const d = await buildDemoDeps({ deadlineMs: 20_000, maxRequests: 150 });
+  const r = await rewindSlip(d.actions);
+  return {
+    ok: r.ok,
+    message: r.ok ? 'SLIPPLAT-1 is back in sprint 1.' : (r.message ?? 'Could not rewind.'),
+  };
+});
+resolver.define('demoReset', async (): Promise<ActionResult> => {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+  const d = await buildDemoDeps({ deadlineMs: 15_000, maxRequests: 20 });
+  return requestReset({ ...d, repos: d.actions.consumer.repos });
+});
 export const handler = resolver.getDefinitions();

@@ -153,3 +153,16 @@ export interface ActionResult {
   ok: boolean;
   message: string;
 }
+
+/** What the settings page shows in its Demo tab. */
+export interface DemoStatusData {
+  /** `none` until the demo was loaded at least once. */
+  status: 'none' | 'loading' | 'ready' | 'failed' | 'resetting';
+  progress?: string;
+  error?: string;
+  /** Where SLIPPLAT-1 sits now (S1 planned, S3, S4). */
+  step?: 'S1' | 'S3' | 'S4';
+  /** The step the next "Simulate slip" click goes to, if any. */
+  nextStep?: 'S1' | 'S3' | 'S4';
+  projects: string[];
+}

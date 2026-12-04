@@ -220,6 +220,21 @@ export class EdgeRepo {
     return true;
   }
 
+  /** Demo rewind: forget the recorded slip on every edge of a blocker. Returns how many edges changed. */
+  async clearSlip(blockerId: string): Promise<number> {
+    const page = await this.listByBlocker(blockerId);
+    let changed = 0;
+    for (const { value } of page.items) {
+      if (value.lastSlipAt === undefined && value.lastSlipFrom === undefined) continue;
+      const { lastSlipAt: _a, lastSlipFrom: _f, lastSlipTo: _t, ...rest } = value;
+      void _a;
+      void _f;
+      void _t;
+      await this.port.set(REF(value.blockerId, value.dependentId), rest);
+      changed++;
+    }
+    return changed;
+  }
   async clearAccepted(blockerId: string, dependentId: string): Promise<void> {
     const edge = await this.get(blockerId, dependentId);
     if (!edge || edge.acceptedEta === undefined) return;

@@ -5,6 +5,8 @@ import { createLogger } from '../log';
 import { createRepos } from '../storage';
 import { createForgeStorage } from '../storage/forge';
 import { CompositeTeamResolver, JiraFallbackResolver } from '../teams';
+import { isDemoMessage, runDemoMessage } from '../demo/runner';
+import { buildDemoDeps } from '../demo/wire';
 import { handleMessage } from './consumer';
 import { runDaily } from './daily';
 import { handleEvent } from './handler';
@@ -52,6 +54,11 @@ async function buildDeps(client: { deadlineMs: number; maxRequests: number }) {
 }
 
 export async function analyzeConsumer(event: { body?: unknown }) {
+  if (isDemoMessage(event.body)) {
+    // A load slice stops after about 80 s of work and hands the rest to a new event.
+    const demo = await buildDemoDeps({ deadlineMs: JIRA_BUDGET_MS, maxRequests: 600 });
+    return `demo:${await runDemoMessage(event.body, { ...demo, budgetMs: 70_000 })}`;
+  }
   const d = await buildDeps({ deadlineMs: JIRA_BUDGET_MS, maxRequests: 400 });
   const body = event.body as { type?: string; queryIndex?: number; token?: string } | undefined;
   if (body?.type === 'recompute-continue') {
