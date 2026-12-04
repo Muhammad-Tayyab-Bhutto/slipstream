@@ -18,6 +18,9 @@ export interface AlertItem {
   release?: string;
   /** Upstream issue that sets the blocker's projected ETA, when it is not the blocker itself. */
   projectedVia?: string;
+  /** The blocking team and extra people to talk to (Teamwork Graph members, or the project lead). */
+  blockerTeam?: string;
+  alsoTalkTo?: { accountId: string; role: 'member' | 'project-lead' }[];
 }
 
 export interface CommentInput {
@@ -32,6 +35,8 @@ export interface CommentInput {
 const EMOJI = { critical: '🔴', high: '🟠', watch: '🟡' } as const;
 const LABEL = { critical: 'Critical', high: 'High', watch: 'Watch' } as const;
 const MAX_ITEMS = 5;
+/** Team members mentioned per blocker, so a comment never pings a whole team. */
+export const MAX_MEMBERS = 3;
 const cut = (text: string, n: number) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
 const text = (value: string, marks?: AdfNode[]): AdfNode => ({
@@ -81,6 +86,20 @@ export function buildAlertComment(input: CommentInput): AdfNode {
     );
     const detail: AdfNode[] = [text('Owner of the blocker: ')];
     detail.push(item.blockerOwner ? mention(item.blockerOwner.accountId) : text('unassigned'));
+    if (item.blockerTeam) detail.push(text(` (${cut(item.blockerTeam, 60)} team)`));
+    const members = (item.alsoTalkTo ?? [])
+      .filter((p) => p.role === 'member')
+      .slice(0, MAX_MEMBERS);
+    const lead = (item.alsoTalkTo ?? []).find((p) => p.role === 'project-lead');
+    if (members.length) {
+      detail.push(text('. Also on the team: '));
+      members.forEach((m, i) => {
+        if (i > 0) detail.push(text(', '));
+        detail.push(mention(m.accountId));
+      });
+    } else if (lead) {
+      detail.push(text('. Project lead: '), mention(lead.accountId));
+    }
     if (item.projectedVia && item.projectedVia !== item.blockerKey) {
       detail.push(
         text(`. Its date follows `),

@@ -36,3 +36,5 @@ Target length: 3:45, with a hard limit of 4:00 (the Devpost limit is 5:00). The 
 - If the demo has to be loaded before recording, cut 0:20 to 0:45 down to the **ready** state and say "loading takes about two minutes".
 - Say "within minutes", not "instantly". Jira event delivery can take minutes. Simulate slip does not depend on it.
 - Optional extra beat (about 15 s, if under time): **Simulate slip (to S4)** shows both Mobile items turning 🟠 High and getting their comments.
+
+- If Teamwork Graph is connected on the recording site, the "Who to talk to" line says "from Teamwork Graph" and lists team members. Pause on it for a second: it is the Teamwork Graph bonus beat.

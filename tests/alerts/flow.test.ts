@@ -310,3 +310,56 @@ describe('alerts: cooldown with carry-over', () => {
     expect(commentsOn(c.site, 'SLIPPAY-1')).toHaveLength(2);
   });
 });
+
+describe('alerts: who to talk to', () => {
+  async function slipWith(prepare: (c: ReturnType<typeof consumer>) => Promise<void> | void) {
+    const c = consumer();
+    await handleMessage(msg('SLIPPLAT-1'), c.deps);
+    await prepare(c);
+    slipTo(c.site, 'S3');
+    c.site.clock.now += MIN;
+    await handleMessage(msg('SLIPPLAT-1'), c.deps);
+    return c;
+  }
+  it('names the blocking team and mentions up to 3 Teamwork Graph members from the cache', async () => {
+    const { site } = await slipWith(async (c) => {
+      await c.site.repos.meta.userTeamCache.set(
+        'acct-SLIPPLAT-1',
+        {
+          id: 't-plat',
+          name: 'Platform Core',
+          members: ['acct-SLIPPLAT-1', 'm1', 'acct-SLIPPAY-1', 'm2', 'm3', 'm4'],
+          fetchedAt: c.site.clock.now,
+        },
+        c.site.clock.now,
+      );
+    });
+    const body = text(commentsOn(site, 'SLIPPAY-1')[0]!.body);
+    expect(body).toContain('(Platform Core team)');
+    expect(body).toContain('Also on the team: ');
+    for (const m of ['m1', 'm2', 'm3']) expect(body).toContain(`"id":"${m}"`);
+    expect(body).not.toContain('"id":"m4"');
+    // The dependent's assignee is mentioned once (at the top), not again as a team member.
+    expect(body.split('"id":"acct-SLIPPAY-1"')).toHaveLength(2);
+  });
+  it('without Teamwork Graph: the Jira team name, and no member mentions', async () => {
+    const { site } = await slipWith(() => undefined);
+    const body = text(commentsOn(site, 'SLIPPAY-1')[0]!.body);
+    expect(body).toContain('(Platform team)');
+    expect(body).not.toContain('Also on the team');
+  });
+  it('an unassigned blocker points at the project lead', async () => {
+    const c = consumer();
+    await handleMessage(msg('SLIPPLAT-1'), c.deps);
+    slipTo(c.site, 'S3');
+    const raw = c.site.jira.issues.get(idOf('SLIPPLAT-1'))!;
+    raw.fields.assignee = null;
+    c.site.jira.routes.set('/rest/api/3/project/SLIPPLAT', { lead: { accountId: 'lead-plat' } });
+    c.site.clock.now += MIN;
+    await handleMessage(msg('SLIPPLAT-1'), c.deps);
+    const body = text(commentsOn(c.site, 'SLIPPAY-1')[0]!.body);
+    expect(body).toContain('unassigned');
+    expect(body).toContain('Project lead: ');
+    expect(body).toContain('"id":"lead-plat"');
+  });
+});

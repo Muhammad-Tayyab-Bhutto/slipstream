@@ -126,6 +126,11 @@ async function housekeeping(deps: DailyDeps, summary: DailySummary): Promise<voi
     summary.reevaluations++;
   }
   const before = toEpochSeconds(nowMs) - KEEP_DAYS * 86_400;
-  summary.pruned += await deps.repos.slips.prune(before);
-  summary.pruned += await deps.repos.alerts.prune(before);
+  // Cleanup only: a storage error here must not fail the run.
+  try {
+    summary.pruned += await deps.repos.slips.prune(before);
+    summary.pruned += await deps.repos.alerts.prune(before);
+  } catch {
+    deps.logger?.info('prune failed', { pruned: summary.pruned });
+  }
 }

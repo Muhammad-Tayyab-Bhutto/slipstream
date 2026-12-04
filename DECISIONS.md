@@ -35,3 +35,8 @@ One line each: decision, reason, how to undo. Newest last.
 - Docs describe only what runs: `atlassianTeamMembers` exists in `src/teams/twg.ts` but is unused, so the docs do not claim it. There is no persisted query. Undo: none.
 - UI polish is held until the user sends screenshots from MANUAL_CHECKS.md. Install link and video URL are placeholders until release. Undo: none.
 - Submission text is written in the first person singular (solo developer). Undo: edit `docs/SUBMISSION.md`.
+- "Who to talk to" is built now behind the existing Teamwork Graph gate (it uses members only when Check connection stored `connected`); check 6 has not been run yet. Undo: remove the `members` call in `TwgTeamResolver.resolve`.
+- Alert comments mention at most 3 team members per blocker and never repeat the person being alerted, so a comment never pings a whole team. The panel lists up to 5. Undo: `MAX_MEMBERS` in `src/alerts/comment.ts`, `maxMembers` in `whoToTalkTo`.
+- Jira fallback for "who to talk to": the assignee, else the project lead (one `GET /project/{key}` per blocker project, memoised per call). No new scope: `read:jira-user`, `read:project:jira` and both graph scopes already cover it. Undo: `needsProjectLead`.
+- Pruning in the daily run is best effort (logged, never fails the run) and pages in 100s. Undo: none needed.
+- UI polish still waits for screenshots: none arrived with this request, so I fixed only what the logs showed. Undo: none.

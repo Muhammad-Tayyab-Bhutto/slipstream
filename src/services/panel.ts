@@ -1,9 +1,12 @@
 import { crossTeamOf, evaluateAround } from '../analysis/evaluate';
 import type { EvaluateDeps, Evaluation } from '../analysis/evaluate';
 import { isProjectWatched } from '../jira/search';
-import type { ChainRowDto, PanelData, RiskRow, SeverityName } from '../shared/dto';
+import type { ChainRowDto, PanelData, RiskRow, SeverityName, TalkTo } from '../shared/dto';
 import { explainRow, severityOrder } from '../shared/view';
 import type { EdgeRecord, Repos } from '../storage';
+import { displayNames, projectLead } from '../jira/people';
+import { needsProjectLead, whoToTalkTo } from '../teams';
+import type { Contacts } from '../teams';
 
 export interface PanelDeps extends EvaluateDeps {
   repos: Pick<Repos, 'edges'>;
@@ -101,6 +104,7 @@ export async function getPanelData(
         blocking.push(restricted(ref.dependentKey ?? ref.dependentId, focusId, ref.dependentId));
     }
   }
+  await attachTalkTo(blockedBy, ev, deps);
   const bySeverity = (a: RiskRow, b: RiskRow) =>
     severityOrder[b.severity] - severityOrder[a.severity] || a.key.localeCompare(b.key);
   blockedBy.sort(bySeverity);
@@ -138,6 +142,64 @@ export async function getPanelData(
   };
 }
 
+const ROLE: Record<Contacts['people'][number]['role'], TalkTo['people'][number]['role']> = {
+  assignee: 'assignee',
+  member: 'member',
+  'project-lead': 'project lead',
+};
+/**
+ * "Who to talk to" for each blocker: Teamwork Graph members of the blocker's team when connected,
+ * else the assignee, else the project lead. Best effort: a failed lookup leaves the field out.
+ */
+async function attachTalkTo(rows: RiskRow[], ev: Evaluation, deps: PanelDeps): Promise<void> {
+  try {
+    const leads = new Map<string, string | undefined>();
+    const contacts = new Map<RiskRow, Contacts>();
+    for (const row of rows) {
+      if (row.restricted) continue;
+      const blocker = ev.issues.get(row.blockerId);
+      if (!blocker) continue;
+      const team = ev.teams.get(row.blockerId);
+      const lead = needsProjectLead(team, blocker.assigneeAccountId)
+        ? await projectLead(deps.jira, blocker.facts.project, leads)
+        : undefined;
+      contacts.set(
+        row,
+        whoToTalkTo({
+          team,
+          assigneeAccountId: blocker.assigneeAccountId,
+          projectLeadAccountId: lead,
+        }),
+      );
+    }
+    const known = new Map<string, string>();
+    for (const row of rows) {
+      const b = ev.issues.get(row.blockerId);
+      if (b?.assigneeAccountId && b.assigneeName) known.set(b.assigneeAccountId, b.assigneeName);
+    }
+    const unknown = [...contacts.values()]
+      .flatMap((c) => c.people.map((p) => p.accountId))
+      .filter((id) => !known.has(id));
+    const names = unknown.length
+      ? await displayNames(deps.jira, unknown)
+      : new Map<string, string>();
+    for (const [row, c] of contacts) {
+      const people = c.people
+        .map((p) => ({
+          name: known.get(p.accountId) ?? names.get(p.accountId),
+          role: ROLE[p.role],
+        }))
+        .filter((p): p is TalkTo['people'][number] => !!p.name);
+      row.talkTo = {
+        team: c.team ?? row.team,
+        source: c.source === 'twg' ? 'Teamwork Graph' : 'Jira fallback',
+        people,
+      };
+    }
+  } catch {
+    // Names are a nicety: the rest of the panel stands without them.
+  }
+}
 function teamSourceOf(ev: Evaluation): PanelData['teamSource'] {
   return [...ev.teams.values()].some((t) => t.source === 'twg')
     ? 'Teamwork Graph'

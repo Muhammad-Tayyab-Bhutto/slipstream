@@ -3,6 +3,9 @@ import { readIssues } from '../analysis/load';
 import type { LoadDeps } from '../analysis/load';
 import type { JiraClient } from '../jira/client';
 import { jiraPath } from '../jira/path';
+import { projectLead } from '../jira/people';
+import { whoToTalkTo } from '../teams/contacts';
+import type { TeamResult } from '../teams/types';
 import type { QueuePort } from '../triggers/handler';
 import type { Logger } from '../log';
 import { toEpochSeconds } from '../storage';
@@ -161,6 +164,7 @@ export async function drainOutbox(deps: OutboxDeps): Promise<DrainResult> {
   };
 
   let handled = 0;
+  const leads = new Map<string, string | undefined>();
   for (const [dependentId, rows] of groups) {
     if (handled++ >= MAX_GROUPS_PER_RUN) break;
     // Take the rows (queued -> pending). A row someone else just took is skipped.
@@ -195,9 +199,13 @@ export async function drainOutbox(deps: OutboxDeps): Promise<DrainResult> {
         result.failed++;
         continue;
       }
+      const talk = await blockerContacts(blocker, deps, leads, [
+        dependent.assigneeAccountId ?? dependent.reporterAccountId ?? '',
+      ]);
       entries.push({
         row: r,
         item: {
+          ...talk,
           blockerKey: blocker.facts.key,
           blockerSummary: blocker.summary,
           blockerOwner: blocker.assigneeAccountId
@@ -287,3 +295,50 @@ export async function scheduleDrain(
 
 export { alertKey };
 export type { AnalysisResult };
+
+/**
+ * Team and extra contacts for a blocker, without a user context: Teamwork Graph members come from
+ * the cache filled by user-initiated calls; otherwise the Jira team field or project label, and the
+ * project lead when nobody is assigned. Never throws.
+ */
+async function blockerContacts(
+  blocker: { facts: { project: string }; assigneeAccountId?: string; team?: { name: string } },
+  deps: OutboxDeps,
+  leads: Map<string, string | undefined>,
+  exclude: string[],
+): Promise<Pick<AlertItem, 'blockerTeam' | 'alsoTalkTo'>> {
+  try {
+    const nowMs = deps.now();
+    const cached = blocker.assigneeAccountId
+      ? await deps.repos.meta.userTeamCache.get(blocker.assigneeAccountId, nowMs)
+      : undefined;
+    const team: TeamResult | undefined = cached
+      ? {
+          team: { id: cached.id, name: cached.name },
+          members: cached.members,
+          source: 'twg',
+          degraded: false,
+        }
+      : undefined;
+    const lead = blocker.assigneeAccountId
+      ? undefined
+      : await projectLead(deps.jira, blocker.facts.project, leads);
+    const c = whoToTalkTo({
+      team,
+      assigneeAccountId: blocker.assigneeAccountId,
+      projectLeadAccountId: lead,
+      exclude,
+    });
+    const extra = c.people.filter(
+      (p): p is { accountId: string; role: 'member' | 'project-lead' } => p.role !== 'assignee',
+    );
+    const name =
+      c.team ?? blocker.team?.name ?? deps.settings.projectTeamLabels[blocker.facts.project];
+    return {
+      ...(name ? { blockerTeam: name } : {}),
+      ...(extra.length ? { alsoTalkTo: extra } : {}),
+    };
+  } catch {
+    return {};
+  }
+}

@@ -30,19 +30,19 @@ flowchart LR
 
 ## Layers
 
-| Folder         | Role                                                                                                                                            | Forge imports                   |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `src/engine`   | ETA resolution, slip detection, severity, impact chain with projected ETA, alert dedupe key.                                                    | None (pure)                     |
-| `src/jira`     | REST client: retry with backoff and `Retry-After`, request and time budgets, typed errors, pagination, safe path builder, user-to-app fallback. | `forge.ts` only                 |
-| `src/storage`  | Repositories over a storage port: settings, edges, snapshots, slips, alerts (outbox and log), meta (locks, markers, caches, demo state).        | `forge.ts` only                 |
-| `src/teams`    | Team resolution: Teamwork Graph, then the Jira Team field, then the project team label, then the project itself.                                | `forge.ts` only                 |
-| `src/analysis` | Loads an issue's neighbourhood (3 levels, at most 80 items), evaluates it, and stores edges and snapshots.                                      | None                            |
-| `src/alerts`   | Alert policy, cooldown, carry-over list, ADF comment builder, outbox drain.                                                                     | None                            |
-| `src/triggers` | Event handler (filter, coalesce, queue), consumer, daily recompute. `wire.ts` connects them to Forge.                                           | `forge.ts`, `wire.ts`           |
-| `src/services` | Panel, dashboard, settings and actions. Shared by the resolvers and Rovo.                                                                       | `wire.ts` only                  |
-| `src/rovo`     | The three Rovo actions: input validation and output shaping.                                                                                    | via `wire.ts`                   |
-| `src/demo`     | Demo scenario, resumable seeder, slip, rewind and reset, queue runner.                                                                          | `wire.ts` only                  |
-| `src/frontend` | Three UI Kit pages.                                                                                                                             | `@forge/react`, `@forge/bridge` |
+| Folder         | Role                                                                                                                                                                                | Forge imports                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `src/engine`   | ETA resolution, slip detection, severity, impact chain with projected ETA, alert dedupe key.                                                                                        | None (pure)                     |
+| `src/jira`     | REST client: retry with backoff and `Retry-After`, request and time budgets, typed errors, pagination, safe path builder, user-to-app fallback.                                     | `forge.ts` only                 |
+| `src/storage`  | Repositories over a storage port: settings, edges, snapshots, slips, alerts (outbox and log), meta (locks, markers, caches, demo state).                                            | `forge.ts` only                 |
+| `src/teams`    | Team resolution: Teamwork Graph (team and members), then the Jira Team field, then the project team label, then the project itself. `contacts.ts` builds the "who to talk to" list. | `forge.ts` only                 |
+| `src/analysis` | Loads an issue's neighbourhood (3 levels, at most 80 items), evaluates it, and stores edges and snapshots.                                                                          | None                            |
+| `src/alerts`   | Alert policy, cooldown, carry-over list, ADF comment builder, outbox drain.                                                                                                         | None                            |
+| `src/triggers` | Event handler (filter, coalesce, queue), consumer, daily recompute. `wire.ts` connects them to Forge.                                                                               | `forge.ts`, `wire.ts`           |
+| `src/services` | Panel, dashboard, settings and actions. Shared by the resolvers and Rovo.                                                                                                           | `wire.ts` only                  |
+| `src/rovo`     | The three Rovo actions: input validation and output shaping.                                                                                                                        | via `wire.ts`                   |
+| `src/demo`     | Demo scenario, resumable seeder, slip, rewind and reset, queue runner.                                                                                                              | `wire.ts` only                  |
+| `src/frontend` | Three UI Kit pages.                                                                                                                                                                 | `@forge/react`, `@forge/bridge` |
 
 The resolvers, triggers and Rovo actions are thin wrappers over the same service functions, so the panel, the dashboard, the agent and MCP always agree.
 
@@ -52,7 +52,7 @@ The resolvers, triggers and Rovo actions are thin wrappers over the same service
 2. The handler checks the project is watched, then pushes one analysis per issue to the queue with a 20 s delay. Further edits inside that window are coalesced.
 3. The consumer takes a per-issue lock, reads the issue and its neighbourhood, and runs the engine. It compares the result with the stored snapshot to detect a slip.
 4. Before storing anything, it writes an outbox row for each change that should alert (dedupe key: blocker, dependent, blocker ETA, severity).
-5. It stores the edges and the snapshot, then drains the outbox. The drain posts one grouped comment per dependent and @mentions the assignee and the blocker's owner. A failed post is retried after 30 s, 2 min, 10 min, 30 min and 2 h.
+5. It stores the edges and the snapshot, then drains the outbox. The drain posts one grouped comment per dependent. It @mentions the assignee and the blocker's owner, names the blocking team, and adds up to 3 cached Teamwork Graph members (or the project lead when the blocker is unassigned). A failed post is retried after 30 s, 2 min, 10 min, 30 min and 2 h.
 6. If the dependent is in its cooldown, the change is held, and one delayed event re-evaluates it when the cooldown ends.
 7. The daily recompute re-analyses watched projects in batches. It is a safety net for lost events, and it also marks stale blockers.
 
@@ -73,18 +73,18 @@ Key-value entries hold the settings, field ids, locks, coalescing markers, re-ev
 
 ## Limits and how they are handled
 
-| Limit               | Value                                          | Handling                                                                          |
-| ------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- |
-| Resolver invocation | 25 s                                           | Jira budget of 20 s per call. Demo load and reset run in the queue.               |
-| Queue consumer      | 120 s (set in manifest)                        | Jira budget of 90 s. The demo load runs in 70 s slices that re-queue themselves.  |
-| Scheduled trigger   | 900 s                                          | Daily recompute with a cursor, continued through the queue.                       |
-| Event delay         | up to 15 min per push                          | Longer cooldowns re-schedule in steps.                                            |
-| Trigger delivery    | usually 1 to 2 s (measured), sometimes minutes | The panel and dashboard read live. The demo does not depend on delivery.          |
-| KVS batch           | 25 items                                       | All batch operations are chunked.                                                 |
-| Storage value       | 240 KiB                                        | Records are small, flat rows.                                                     |
-| Teamwork Graph      | user context only                              | Used only in user-initiated calls, cached 24 h for background jobs.               |
-| Rovo action payload | 5 MB                                           | Rows are capped at 15, 20 or 30 per answer.                                       |
-| Jira rate limits    | 429                                            | Retry with jitter and `Retry-After`. The consumer re-queues with the given delay. |
+| Limit               | Value                                          | Handling                                                                                  |
+| ------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Resolver invocation | 25 s                                           | Jira budget of 20 s per call. Demo load and reset run in the queue.                       |
+| Queue consumer      | 120 s (set in manifest)                        | Jira budget of 90 s. The demo load runs in 70 s slices that re-queue themselves.          |
+| Scheduled trigger   | 900 s                                          | Daily recompute with a cursor, continued through the queue.                               |
+| Event delay         | up to 15 min per push                          | Longer cooldowns re-schedule in steps.                                                    |
+| Trigger delivery    | usually 1 to 2 s (measured), sometimes minutes | The panel and dashboard read live. The demo does not depend on delivery.                  |
+| KVS batch           | 25 items                                       | All batch operations are chunked.                                                         |
+| Storage value       | 240 KiB                                        | Records are small, flat rows.                                                             |
+| Teamwork Graph      | user context only                              | Used only in user-initiated calls. Teams and members are cached 24 h for background jobs. |
+| Rovo action payload | 5 MB                                           | Rows are capped at 15, 20 or 30 per answer.                                               |
+| Jira rate limits    | 429                                            | Retry with jitter and `Retry-After`. The consumer re-queues with the given delay.         |
 
 ## Security and privacy
 

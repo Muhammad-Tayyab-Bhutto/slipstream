@@ -30,6 +30,10 @@ export const TEAM_MEMBERS_QUERY = `query slip_teamMembers($teamAri: ID!) {
 export const ECHO_QUERY = 'query { echo(myString: "slipstream") }';
 
 export const userAri = (accountId: string) => `ari:cloud:identity::user/${accountId}`;
+/** Account id from a user ARI (`ari:cloud:identity::user/<accountId>`); a bare id is returned as is. */
+export const accountIdOf = (ari: string): string => ari.slice(ari.lastIndexOf('/') + 1);
+/** How many members are kept per team (enough for "who to talk to", small enough to cache). */
+export const MAX_MEMBERS = 10;
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -96,10 +100,18 @@ export class TwgTeamResolver implements TeamResolver {
     if (res.errors?.length && !res.data) throw new Error('teamwork graph query failed');
     const team = pickTeam(parseTeams(res), issue.jiraTeam?.id);
     if (!team) return undefined;
+    // Members are a bonus: a failure here keeps the team and leaves members out.
+    let members: string[] | undefined;
+    try {
+      members = (await this.members(team.id)).map(accountIdOf).slice(0, MAX_MEMBERS);
+    } catch {
+      members = undefined;
+    }
     return {
       team: { id: team.id, name: team.name },
       source: 'twg',
       owner: { accountId: issue.assigneeAccountId, role: 'assignee' },
+      ...(members?.length ? { members } : {}),
       degraded: false,
     };
   }

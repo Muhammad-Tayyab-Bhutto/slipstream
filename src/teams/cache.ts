@@ -4,7 +4,7 @@ import type { TeamIssue, TeamResult } from './types';
 
 /**
  * Teamwork Graph answers by assignee, kept for 24 hours so triggers and schedules (which have no
- * user and so cannot call the graph) can still show the graph's team. Stores names and ids only.
+ * user and so cannot call the graph) can still show the graph's team. Stores team names, team ids and member account ids only.
  */
 export function metaTeamCache(meta: Pick<MetaRepo, 'userTeamCache'>): TeamCache {
   return {
@@ -14,6 +14,7 @@ export function metaTeamCache(meta: Pick<MetaRepo, 'userTeamCache'>): TeamCache 
       if (!hit) return undefined;
       return {
         team: { id: hit.id, name: hit.name },
+        ...(hit.members?.length ? { members: hit.members } : {}),
         source: 'twg',
         owner: { accountId: issue.assigneeAccountId, role: 'assignee' },
         degraded: false,
@@ -24,7 +25,12 @@ export function metaTeamCache(meta: Pick<MetaRepo, 'userTeamCache'>): TeamCache 
       if (!issue.assigneeAccountId || !result.team) return;
       await meta.userTeamCache.set(
         issue.assigneeAccountId,
-        { id: result.team.id, name: result.team.name, fetchedAt: nowMs },
+        {
+          id: result.team.id,
+          name: result.team.name,
+          ...(result.members?.length ? { members: result.members } : {}),
+          fetchedAt: nowMs,
+        },
         nowMs,
       );
     },

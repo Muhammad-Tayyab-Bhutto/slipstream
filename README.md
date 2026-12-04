@@ -25,13 +25,16 @@ Cross-team dependencies live in Jira as "blocks" links. When the blocking item's
    | 🟡 Watch    | Not late yet, but less than 3 days of margin (configurable).                                               | Off by default. Shown in the panel and dashboard |
    | No ETA      | The blocker has no date at all, so the risk cannot be judged. Slipstream names the item that needs a date. | Never                                            |
 
-4. **Tells the right people.** On each blocked item that reaches an alerting level, Slipstream posts one grouped comment. The comment @mentions the item's assignee and the blocker's owner, and gives the old and new dates and the release at risk. It also names the upstream item when the date is projected.
+4. **Tells the right people.** On each blocked item that reaches an alerting level, Slipstream posts one grouped comment. The comment @mentions the item's assignee and the blocker's owner, names the blocking team, and gives the old and new dates and the release at risk. It also names the upstream item when the date is projected. With Teamwork Graph it mentions up to 3 more members of the blocking team; without it, it mentions the project lead when the blocker is unassigned.
 5. **Shows the whole picture.**
    - The **Dependency risk** issue panel shows what blocks an item, what it blocks, the impact chain and the teams affected. It reads Jira live, with your permissions.
    - The **Slipstream dashboard** shows counters for each risk level, a filterable table of at-risk cross-team dependencies, a team-to-team matrix and a 14-day slip timeline.
 6. **Explains on request.** The **Slipstream Rovo agent** answers questions such as "What will a slip in SLIPPLAT-1 hit?" The same three read-only tools are also available to outside AI clients through MCP.
 
-Teams come from Teamwork Graph when it is connected. Otherwise they come from the Jira Team field or from a team name the admin gives each project. Failing those, each project counts as its own team.
+**Who to talk to.** For every blocker, the panel and the alert comment name the blocking team and the people to talk to about the date:
+
+- **With Teamwork Graph connected:** the blocker's assignee, then other members of the assignee's team. The panel lists up to 5 members by name, and the comment @mentions up to 3.
+- **Jira fallback:** the assignee, or, if nobody is assigned, the project lead. The team name comes from the Jira Team field or from a team name the admin gives each project. Failing those, each project counts as its own team.
 
 ## Design principles
 
@@ -52,7 +55,7 @@ You need a Jira Cloud site with Jira Software (scrum boards), and you must be a 
    - Optionally give each project a team name.
    - Click **Save settings**.
 4. **Pin the issue panel (one time).** Open any work item and click the **Dependency risk** button near the top (it may be under **•••** or **Apps**). As an admin, choose **Show for all work items**. Jira shows Forge issue panels behind a button until someone pins them. Only users who can edit an item see the panel.
-5. **Optional: Teamwork Graph.** In **Slipstream settings** → **Integrations**, click **Check connection**. If it reports **Connected**, teams come from Teamwork Graph. See [docs/TWG_SETUP.md](docs/TWG_SETUP.md).
+5. **Optional: Teamwork Graph.** In **Slipstream settings** → **Integrations**, click **Check connection**. If it reports **Connected**, teams and "who to talk to" members come from Teamwork Graph. See [docs/TWG_SETUP.md](docs/TWG_SETUP.md).
 6. **Optional: MCP for outside AI clients.** See [MCP](#mcp-tools-for-outside-ai-clients).
 
 ## Demo walkthrough
@@ -100,15 +103,15 @@ The token is read from the environment only and is never stored.
 | `storage:app`                    | Stores dependency edges, issue snapshots, the slip history, the alert log and outbox, settings and caches in Forge storage. |
 | `read:jira-work`                 | Reads work items, links, sprints, versions and fields to compute dates and risk.                                            |
 | `write:jira-work`                | Posts alert comments and "notify owner" comments. Creates the demo work items and links.                                    |
-| `read:jira-user`                 | Shows assignee and owner names, and @mentions them in alerts.                                                               |
+| `read:jira-user`                 | Shows the names of assignees, project leads and team members, and @mentions them in alerts.                                 |
 | `read:board-scope:jira-software` | Reads boards and sprints to get sprint end dates.                                                                           |
 | `write:sprint:jira-software`     | Demo only: creates and starts the demo sprints, and moves SLIPPLAT-1 between sprints for "Simulate slip".                   |
-| `read:project:jira`              | Reads project details (lead, key) for owners and the settings project picker.                                               |
+| `read:project:jira`              | Reads project details: the project lead for "who to talk to", and the settings project picker.                              |
 | `write:project:jira`             | Demo only: creates the three demo projects.                                                                                 |
 | `delete:project:jira`            | Demo only: "Reset demo" deletes the demo projects. Only projects carrying Slipstream's marker property are ever deleted.    |
 | `manage:jira-project`            | Demo only: sets the marker property on the demo projects. Without it, Jira refuses the property write (tested).             |
 | `read:graph:user:atlassian`      | Teamwork Graph: finds which teams an assignee belongs to.                                                                   |
-| `read:graph:team:atlassian`      | Teamwork Graph: reads the names of those teams.                                                                             |
+| `read:graph:team:atlassian`      | Teamwork Graph: reads those teams' names and members.                                                                       |
 
 Slipstream makes no calls outside Atlassian. Logs contain no names, emails, account IDs, summaries or comment text.
 
@@ -146,12 +149,12 @@ The tools act with the signed-in user's own Jira permissions. Write actions (not
 
 ## Codegeist 2026 bonus categories
 
-| Category                            | What Slipstream ships                                                                                                                                                                                                                                                                                              |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Best Rovo Agent**                 | The `Slipstream` agent: a prompt stored as a resource, conversation starters, three validated read-only actions shared with the UI, and an "Ask the Slipstream agent" hand-off from the issue panel through `rovo.open`.                                                                                           |
-| **Best Atlassian MCP App**          | `rovo:mcp` exposes the three actions as tools, with `app.rovo` metadata, read-only by design, and documented admin enablement and endpoint.                                                                                                                                                                        |
-| **Best Teamwork Graph Integration** | The team of every assignee comes from the curated Teamwork Graph query `atlassianUserInTeams`, as the user, cached for background jobs. The integration is switched on only after Settings → Check connection proves it works. Otherwise the Jira fallback answers, and the UI always says which source is in use. |
-| Best Marketplace Published App      | Not targeted.                                                                                                                                                                                                                                                                                                      |
+| Category                            | What Slipstream ships                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Best Rovo Agent**                 | The `Slipstream` agent: a prompt stored as a resource, conversation starters, three validated read-only actions shared with the UI, and an "Ask the Slipstream agent" hand-off from the issue panel through `rovo.open`.                                                                                                                                                                                                                                                            |
+| **Best Atlassian MCP App**          | `rovo:mcp` exposes the three actions as tools, with `app.rovo` metadata, read-only by design, and documented admin enablement and endpoint.                                                                                                                                                                                                                                                                                                                                         |
+| **Best Teamwork Graph Integration** | Two curated Teamwork Graph queries run as the user: `atlassianUserInTeams` finds the blocking team and `atlassianTeamMembers` its members. Together they give a "who to talk to" list in the issue panel, the Rovo answers and the alert comments, cached for 24 h so that background alerts can use it. The integration is switched on only after Settings → Check connection proves it works. Otherwise the Jira fallback answers, and the UI always says which source is in use. |
+| Best Marketplace Published App      | Not targeted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Limits
 
@@ -166,7 +169,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```
 npm install
-npm test            # Vitest, 485 tests
+npm test            # Vitest, 502 tests
 npm run typecheck
 npm run lint
 npx forge lint

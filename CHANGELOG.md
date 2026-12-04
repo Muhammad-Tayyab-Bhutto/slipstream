@@ -58,3 +58,5 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 - Severity styling: Critical bold red, High light red, Watch amber.
 - README rewritten (what it does, setup, scopes with reasons, alerts, Rovo, MCP, bonus mapping, demo walkthrough, limits); `docs/ARCHITECTURE.md`, `docs/TWG_SETUP.md`, `docs/TESTING.md`, `docs/SUBMISSION.md`, `docs/VIDEO_SCRIPT.md`.
 - Dropped the unused `read:graph:issue:jira` scope.
+- "Who to talk to" for every blocker in the issue panel, alert comments and Rovo answers: Teamwork Graph team members (via `atlassianTeamMembers`) when connected, else the assignee or project lead.
+- Fixed: the daily recompute failed while pruning (Forge allows 100 rows per query page).

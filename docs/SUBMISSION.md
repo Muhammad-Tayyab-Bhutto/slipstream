@@ -37,7 +37,7 @@ On top of that:
 - The **Slipstream Rovo agent** answers "what is at risk?", "what will this slip hit?" and "help me write to the owner".
 - The same three read-only tools are exposed through **MCP**, so outside AI clients can ask too.
 
-Teams come from **Teamwork Graph** when it is connected. Otherwise they come from the Jira Team field, a team name per project, or the project itself.
+For every blocker, Slipstream names the blocking team and **who to talk to**. With **Teamwork Graph** that is the assignee plus other members of their team. Without it, the Jira fallback gives the assignee or the project lead, with the team taken from the Jira Team field, a team name per project, or the project itself.
 
 A built-in demo creates three teams' projects (Platform, Payments, Mobile) with sprints, a release and linked stories. One click on **Simulate slip** then shows the whole flow on any fresh site.
 
@@ -48,7 +48,7 @@ A built-in demo creates three teams' projects (Platform, Payments, Mobile) with 
 - **Reliable alerts.** Alerts go to an outbox in storage before anything else is written, and are retried with backoff. A dedupe key (blocker, dependent, blocker date, severity) prevents duplicate comments. A per-item cooldown holds back bursts and later posts a single "also changed since last alert" summary.
 - **One code path.** The panel, the dashboard, the Rovo actions and the MCP tools all call the same service functions, so they never disagree.
 - **Verified, not assumed.** Before relying on a platform behaviour, I checked it on a live site and recorded the evidence: event payloads, delivery times, changelog field ids, ADF mentions, lazy storage TTL, and project creation as the app.
-- 485 automated tests. Strict TypeScript, ESLint and `forge lint` run on every commit.
+- 502 automated tests. Strict TypeScript, ESLint and `forge lint` run on every commit.
 
 ## Challenges
 

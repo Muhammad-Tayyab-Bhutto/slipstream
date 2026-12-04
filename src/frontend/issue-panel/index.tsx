@@ -12,7 +12,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke, rovo } from '@forge/bridge';
 import type { ActionResult, ChainRowDto, PanelData, RiskRow } from '../../shared/dto';
-import { etaText, marginText, noEtaHint, slipText } from '../../shared/view';
+import { etaText, marginText, noEtaHint, slipText, talkToText } from '../../shared/view';
 import { SeverityBadge, TeamSourceBadge } from '../shared/components';
 
 type Load =
@@ -44,7 +44,7 @@ function RowView({
   const atRisk = AT_RISK.has(row.severity);
   const details = [
     row.team ? `Team ${row.team}` : undefined,
-    showOwner ? `Owner ${row.owner ?? 'unassigned'}` : undefined,
+    showOwner && !row.talkTo ? `Owner ${row.owner ?? 'unassigned'}` : undefined,
     row.blockerEta
       ? `Blocker ETA ${etaText(row.blockerEta, row.projectedVia)}`
       : 'Blocker has no ETA',
@@ -65,6 +65,7 @@ function RowView({
         <Text>{row.summary}</Text>
       </Inline>
       <Text>{details.join(' · ')}</Text>
+      {row.talkTo ? <Text>{talkToText(row.talkTo)}</Text> : null}
       {row.severity === 'no-eta' ? <Text>{noEtaHint(row.missingEtaKey)}</Text> : null}
       {atRisk && !row.accepted ? (
         <Inline space="space.100">

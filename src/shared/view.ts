@@ -1,4 +1,4 @@
-import type { SeverityName, SlipInfo } from './dto';
+import type { SeverityName, SlipInfo, TalkTo } from './dto';
 
 /** Labels and colours (Critical bold red, High light red, Watch amber; the emoji and the word carry the level too). Severity is always shown as a word as well as a colour. */
 export interface BadgeStyle {
@@ -84,4 +84,19 @@ export function explainRow(input: {
     default:
       return `${b} is on track for ${d}: expected ${eta}, planned ${input.dependentEta ?? 'later'}.`;
   }
+}
+
+/** "Who to talk to (Platform team, from Teamwork Graph): Ana (assignee), Ben, Cy". */
+export function talkToText(t: TalkTo | undefined): string | undefined {
+  if (!t) return undefined;
+  const where = [
+    t.team ? `${t.team} team` : undefined,
+    t.source === 'Teamwork Graph' ? 'from Teamwork Graph' : undefined,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const head = where ? `Who to talk to (${where})` : 'Who to talk to';
+  if (t.people.length === 0) return `${head}: nobody is assigned and the project has no lead.`;
+  const people = t.people.map((p) => (p.role === 'member' ? p.name : `${p.name} (${p.role})`));
+  return `${head}: ${people.join(', ')}`;
 }

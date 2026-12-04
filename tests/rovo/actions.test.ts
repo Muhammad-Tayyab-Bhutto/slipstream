@@ -38,6 +38,12 @@ describe('get-dependency-risk', () => {
       blocking: [{ key: 'SLIPMOB-1', severity: 'watch', projectedVia: 'SLIPPLAT-1' }],
     });
     if (r.ok) expect(r.explanation.length).toBeGreaterThan(10);
+    if (r.ok && 'blockedBy' in r)
+      expect(r.blockedBy[0]?.whoToTalkTo).toEqual({
+        team: 'Platform',
+        source: 'Jira fallback',
+        people: ['Name of acct-SLIPPLAT-1 (assignee)'],
+      });
   });
   it('falls back to the issue in view when the input is bad', async () => {
     const site = await slippedSite();

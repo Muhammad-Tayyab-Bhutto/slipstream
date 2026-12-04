@@ -140,3 +140,75 @@ describe('getPanelData', () => {
     ).toBe(before);
   });
 });
+
+describe('getPanelData: who to talk to', () => {
+  it('Jira fallback: the blocking team and its assignee', async () => {
+    const d = await get(await slippedSite(), 'SLIPPAY-1');
+    expect(d.blockedBy[0]?.talkTo).toEqual({
+      team: 'Platform',
+      source: 'Jira fallback',
+      people: [{ name: 'Name of acct-SLIPPLAT-1', role: 'assignee' }],
+    });
+    expect(d.blocking[0]?.talkTo).toBeUndefined(); // only blockers get contacts
+  });
+  it('Teamwork Graph: team members by name after the assignee', async () => {
+    const site = await slippedSite();
+    const lookups: string[] = [];
+    site.site.jira.use((path) => {
+      if (!path.startsWith('/rest/api/3/user/bulk')) return undefined;
+      lookups.push(path);
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          values: [
+            { accountId: 'm1', displayName: 'Mia' },
+            { accountId: 'm2', displayName: 'Max' },
+          ],
+        },
+      };
+    });
+    const teams = {
+      resolve: async (issue: { project: string; assigneeAccountId?: string }) =>
+        issue.project === 'SLIPPLAT'
+          ? {
+              team: { id: 't-plat', name: 'Platform Core' },
+              members: ['acct-SLIPPLAT-1', 'm1', 'm2'],
+              source: 'twg' as const,
+              owner: { accountId: issue.assigneeAccountId, role: 'assignee' as const },
+              degraded: false,
+            }
+          : site.panel.teams.resolve(issue as never, {
+              userContext: true,
+              nowMs: 0,
+              projectTeamLabels: {},
+            }),
+    };
+    const r = await getPanelData('SLIPPAY-1', { ...site.panel, teams: teams as never });
+    if (!r.ok) throw new Error('panel failed');
+    expect(r.data.blockedBy[0]?.talkTo).toEqual({
+      team: 'Platform Core',
+      source: 'Teamwork Graph',
+      people: [
+        { name: 'Name of acct-SLIPPLAT-1', role: 'assignee' },
+        { name: 'Mia', role: 'member' },
+        { name: 'Max', role: 'member' },
+      ],
+    });
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0]).toContain('accountId=m1&accountId=m2');
+  });
+  it('keeps the panel working when the name lookup fails', async () => {
+    const site = await slippedSite();
+    site.site.jira.use((path) =>
+      path.startsWith('/rest/api/3/user/bulk')
+        ? { ok: false, error: { kind: 'forbidden', status: 403, message: 'no', attempts: 1 } }
+        : undefined,
+    );
+    const d = await get(site, 'SLIPPAY-1');
+    expect(d.blockedBy[0]?.severity).toBe('critical');
+    expect(d.blockedBy[0]?.talkTo?.people).toEqual([
+      { name: 'Name of acct-SLIPPLAT-1', role: 'assignee' },
+    ]);
+  });
+});

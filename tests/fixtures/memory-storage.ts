@@ -184,7 +184,8 @@ export class MemoryStorage implements StoragePort {
       );
     }
     if (q.range && !rangeAttr) throw new StorageError('INDEX', `${q.index} has no range attribute`);
-    if (q.limit !== undefined && (q.limit < 1 || q.limit > 1000))
+    // Forge: "Page limit value should be >=1 and <=100" (seen live).
+    if (q.limit !== undefined && (q.limit < 1 || q.limit > 100))
       throw new StorageError('INDEX', 'limit out of range');
 
     const matches: { key: string; value: Record<string, Scalar>; sortValue?: Scalar }[] = [];

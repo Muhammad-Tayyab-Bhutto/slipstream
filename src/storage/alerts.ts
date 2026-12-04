@@ -346,13 +346,17 @@ export class AlertRepo {
   }
 
   async prune(beforeSec: number, maxRows = 200): Promise<number> {
-    const page = await this.port.query<AlertRecord>({
-      entity: ENTITY.alert,
-      index: 'by-time',
-      partition: [ALL_BUCKET],
-      range: { op: 'lt', value: beforeSec },
-      limit: maxRows,
-    });
+    // Forge allows at most 100 rows per query page (verified live), so read in pages.
+    const page = await queryAll<AlertRecord>(
+      this.port,
+      {
+        entity: ENTITY.alert,
+        index: 'by-time',
+        partition: [ALL_BUCKET],
+        range: { op: 'lt', value: beforeSec },
+      },
+      maxRows,
+    );
     await batchDeleteAll(
       this.port,
       page.items.map((i) => ({ key: i.key, entity: ENTITY.alert })),

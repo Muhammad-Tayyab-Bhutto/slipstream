@@ -1,6 +1,6 @@
 # Manual checks
 
-These need a person in a web browser. You do not need any technical knowledge. Do them in the order below, at any time. After each check, copy the **Paste back** line, fill it in, and send it to me. I keep working meanwhile.
+These need a person in a web browser. You do not need any technical knowledge. Do them in the order below, at any time. After each check, copy the **Paste back** line, fill it in, and send it to me. Please also send a screenshot of each page you look at in checks 1 to 5. I polish the screens from those. I keep working meanwhile.
 
 Before you start:
 
@@ -46,8 +46,10 @@ The demo data (projects SLIPPLAT, SLIPPAY and SLIPMOB) is already loaded and at 
 2. Find the **Dependency risk** panel. If it is not visible, look for a Slipstream icon or a **Dependency risk** button near the top of the issue (sometimes under the **•••** menu or an **Apps** button), and click it. If Jira offers **Show for all work items** (or similar), click it, so the panel stays visible on every issue.
    - Expected: "**Blocked by (1)**" with SLIPPLAT-1 and a red **🔴 Critical** label, and "**Blocking other teams (1)**" with SLIPMOB-1 and an amber **🟡 Watch** label.
    - Expected: a line "Teams affected: Mobile", and a yellow box titled "🟡 Watch items".
+   - Expected: under SLIPPLAT-1, a line that starts "Who to talk to (Platform team)" and names the assignee.
 3. Scroll down the issue to its comments.
    - Expected: one comment from Slipstream that starts "Slipstream: a blocker of this issue slipped", with 🔴 Critical, the new date of SLIPPLAT-1 and its old date in brackets ("was ...").
+   - Expected: the line "Owner of the blocker: ..." ends with "(Platform team)".
 4. Open https://one-atlas-lbpl.atlassian.net/browse/SLIPMOB-2
    - Expected: the panel shows SLIPPLAT-1 under "Blocked by" with **🟡 Watch**. There is **no** Slipstream comment on this issue (Watch items do not get comments).
 
@@ -89,7 +91,10 @@ This tells me whether Slipstream can read Jira with your own permissions and use
 2. Click **Check connection**. If Jira asks you to allow access, click **Allow**, then click **Check connection** again.
 3. A message appears under the button.
 
-**Paste back:** `6: <the exact message under the button>`
+4. Only if the message says **Connected**: open https://one-atlas-lbpl.atlassian.net/browse/SLIPPAY-1 and reload it.
+   - Expected: under SLIPPLAT-1, the "Who to talk to" line now says "from Teamwork Graph" and may list more people. If your site has no Atlassian teams set up, it stays as before.
+
+**Paste back:** `6: <the exact message under the button>`, and if you did step 4: `who to talk to line: <the text of that line>`
 
 ---
 

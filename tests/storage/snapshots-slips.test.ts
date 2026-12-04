@@ -147,4 +147,10 @@ describe('SlipRepo', () => {
     expect(await repo.prune(25)).toBe(2);
     expect((await repo.listSince(0)).items.map((i) => i.value.at)).toEqual([30]);
   });
+  it('prunes more than one storage page (Forge allows 100 rows per page)', async () => {
+    const repo = new SlipRepo(new MemoryStorage());
+    for (let at = 1; at <= 250; at++) await repo.record(`k${at}`, slip(at));
+    expect(await repo.prune(1000)).toBe(200);
+    expect(await repo.prune(1000)).toBe(50);
+  });
 });

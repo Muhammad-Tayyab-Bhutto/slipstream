@@ -35,6 +35,14 @@ export interface RiskRow {
   /** The app or user cannot see the other issue. */
   restricted?: boolean;
   sameTeam?: boolean;
+  /** For "Blocked by" rows: the blocking team and the people to talk to about the date. */
+  talkTo?: TalkTo;
+}
+export interface TalkTo {
+  team?: string;
+  /** Where the people came from: Teamwork Graph team members, or Jira (assignee, project lead). */
+  source: TeamDataSource;
+  people: { name: string; role: 'assignee' | 'member' | 'project lead' }[];
 }
 
 export interface ChainRowDto {

@@ -188,3 +188,54 @@ describe('graph first, Jira second, cache in between', () => {
     expect(fresh).toMatchObject({ source: 'jira-field', degraded: true, team: { name: 'Core' } });
   });
 });
+
+describe('team members', () => {
+  const membersResponse = (...ids: string[]) => ({
+    data: { atlassianTeamMembers: { edges: ids.map((id) => ({ node: { id } })) } },
+  });
+  it('fetches the members of the picked team as account ids, capped at 10', async () => {
+    const calls: string[] = [];
+    const query: TwgQuery = async (q) => {
+      calls.push(q.includes('atlassianTeamMembers') ? 'members' : 'teams');
+      return q.includes('atlassianTeamMembers')
+        ? membersResponse(...Array.from({ length: 12 }, (_, i) => userAri(`m${i}`)))
+        : teamsResponse(['ari:cloud:identity::team/t1', 'Payments']);
+    };
+    const r = await new TwgTeamResolver(query).resolve(issue);
+    expect(calls).toEqual(['teams', 'members']);
+    expect(r?.team?.name).toBe('Payments');
+    expect(r?.members).toEqual(Array.from({ length: 10 }, (_, i) => `m${i}`));
+  });
+  it('keeps the team when the members call fails', async () => {
+    const query: TwgQuery = async (q) => {
+      if (q.includes('atlassianTeamMembers')) throw new Error('boom');
+      return teamsResponse(['t1', 'Payments']);
+    };
+    const r = await new TwgTeamResolver(query).resolve(issue);
+    expect(r).toMatchObject({ team: { name: 'Payments' }, source: 'twg' });
+    expect(r?.members).toBeUndefined();
+  });
+  it('caches members with the team so background jobs can use them', async () => {
+    const cache = metaTeamCache(new MetaRepo(new MemoryStorage()));
+    await cache.put(
+      issue,
+      { team: { id: 't1', name: 'Payments' }, members: ['a', 'b'], source: 'twg', degraded: false },
+      ctx.nowMs,
+    );
+    expect(await cache.get(issue, ctx.nowMs + 1000)).toMatchObject({
+      team: { name: 'Payments' },
+      members: ['a', 'b'],
+    });
+  });
+  it('the composite passes members through', async () => {
+    const query: TwgQuery = async (q) =>
+      q.includes('atlassianTeamMembers')
+        ? membersResponse(userAri('x'))
+        : teamsResponse(['t1', 'Payments']);
+    const r = await new CompositeTeamResolver([
+      new TwgTeamResolver(query),
+      new JiraFallbackResolver(),
+    ]).resolve(issue, ctx);
+    expect(r).toMatchObject({ source: 'twg', members: ['x'], degraded: false });
+  });
+});

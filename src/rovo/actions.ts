@@ -48,6 +48,7 @@ interface RowOut {
   slippedFrom?: string;
   accepted?: boolean;
   restricted?: boolean;
+  whoToTalkTo?: { team?: string; source: string; people: string[] };
 }
 const rowOut = (r: RiskRow): RowOut => ({
   key: r.key,
@@ -62,6 +63,15 @@ const rowOut = (r: RiskRow): RowOut => ({
   slippedFrom: r.slip?.from,
   accepted: r.accepted || undefined,
   restricted: r.restricted || undefined,
+  whoToTalkTo: r.talkTo
+    ? {
+        team: r.talkTo.team,
+        source: r.talkTo.source,
+        people: r.talkTo.people.map((p) =>
+          p.role === 'member' ? p.name : `${p.name} (${p.role})`,
+        ),
+      }
+    : undefined,
 });
 const strip = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;

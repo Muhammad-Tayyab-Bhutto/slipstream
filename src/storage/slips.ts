@@ -3,7 +3,7 @@ import type { Severity, SlipEvent } from '../engine';
 import { ALL_BUCKET, ENTITY } from './schema';
 import { compact, toEpochSeconds } from './records';
 import type { SlipRecord } from './records';
-import { batchDeleteAll } from './ports';
+import { batchDeleteAll, queryAll } from './ports';
 import type { QueryPage, StoragePort } from './ports';
 
 export const slipKey = (
@@ -138,13 +138,17 @@ export class SlipRepo {
 
   /** Delete slips older than `beforeSec`, at most `maxRows` per call. Returns how many were deleted. */
   async prune(beforeSec: number, maxRows = 200): Promise<number> {
-    const page = await this.port.query<SlipRecord>({
-      entity: ENTITY.slip,
-      index: 'by-time',
-      partition: [ALL_BUCKET],
-      range: { op: 'lt', value: beforeSec },
-      limit: maxRows,
-    });
+    // Forge allows at most 100 rows per query page (verified live), so read in pages.
+    const page = await queryAll<SlipRecord>(
+      this.port,
+      {
+        entity: ENTITY.slip,
+        index: 'by-time',
+        partition: [ALL_BUCKET],
+        range: { op: 'lt', value: beforeSec },
+      },
+      maxRows,
+    );
     await batchDeleteAll(
       this.port,
       page.items.map((i) => ({ key: i.key, entity: ENTITY.slip })),
