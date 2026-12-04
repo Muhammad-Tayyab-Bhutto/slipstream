@@ -16,3 +16,7 @@ One line each: decision, reason, how to undo. Newest last.
 12. The issue panel uses the documentation's hosted icon URL for now. Reason: the panel requires an icon; a packaged icon comes in the polish step. Undo: replace `icon:` in `manifest.yml`.
 13. The settings resolver does not re-check site-admin rights (the page is only reachable by admins through `jira:adminPage`). Reason: one fewer asUser dependency. Undo: add a `mypermissions` check in the settings resolvers.
 14. The dashboard reads at most 500 cross-team edges (worst first) and filters and pages in memory. Reason: bounded storage reads; sites past that show a "worst first" notice. Undo: raise `EDGE_CAP`.
+- Demo runs as the app, not the user (new write/delete:project:jira scopes, verified live). Undo: drop those scopes and use scripts/seed.
+- Seeder is a resumable state machine with per-unit saves, at least one unit of progress per call. Undo: none needed; reset clears state.
+- Stories are created before the epic so keys stay stable; epic parent-setting is best effort. Undo: reorder in seed.ts.
+- Only projects carrying the `slipstream.demo` property are adopted or deleted; a key collision without it aborts. Undo: remove the check in seed.ts.

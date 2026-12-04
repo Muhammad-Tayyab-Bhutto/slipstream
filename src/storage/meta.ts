@@ -120,17 +120,41 @@ export interface DailyCursor {
   processed: number;
 }
 
+export type DemoPhase =
+  | 'preflight'
+  | 'projects'
+  | 'sprints'
+  | 'issues'
+  | 'placement'
+  | 'epics'
+  | 'links'
+  | 'settings'
+  | 'analysis'
+  | 'done';
+
+/** Progress and bookkeeping of the demo data. Everything the demo created is recorded here, so reset touches nothing else. */
 export interface DemoState {
-  projectIds: string[];
-  projectKeys: string[];
-  issueIds: string[];
-  sprintIds: number[];
-  versionIds: string[];
+  status: 'loading' | 'ready' | 'failed' | 'resetting';
+  phase: DemoPhase;
+  /** One line for the progress display. */
+  progress: string;
+  error?: string;
+  /** Load day, `YYYY-MM-DD`. All demo dates are offsets from it. */
+  day0: string;
   loadedAt: number;
-  /** 'S1' | 'S3' | 'S4': where the slip target currently sits. */
-  slipStep: string;
-  status: 'loading' | 'ready' | 'failed';
-  progress?: string;
+  leadAccountId?: string;
+  /** Project key to id. */
+  projects: Record<string, string>;
+  boards: Record<string, number>;
+  /** Project key to sprint ids, sprint 1 first. */
+  sprints: Record<string, number[]>;
+  versions: Record<string, string>;
+  /** Issue key to id (stories and epics). */
+  issues: Record<string, string>;
+  /** Links already created, as `blocker>dependent`. */
+  links: string[];
+  /** Where the slip target sits: S1 (planned), S3, or S4. */
+  slipStep: 'S1' | 'S3' | 'S4';
 }
 
 const HOUR = 3_600_000;

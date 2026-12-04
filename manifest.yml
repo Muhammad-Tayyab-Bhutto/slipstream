@@ -122,6 +122,8 @@ permissions:
     - write:sprint:jira-software
     - manage:jira-project
     - read:project:jira
+    - write:project:jira
+    - delete:project:jira
     - read:graph:user:atlassian
     - read:graph:team:atlassian
     - read:graph:issue:jira

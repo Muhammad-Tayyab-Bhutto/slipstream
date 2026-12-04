@@ -69,6 +69,8 @@ export interface FakeJira extends JiraClient {
   comments: { issueId: string; body: unknown }[];
   /** Fail the next comment posts with this error. */
   failComments(error: JiraError, n?: number): void;
+  /** Register a handler consulted before the built-in routes. Return undefined to pass. */
+  use(handler: (path: string, options: CallOptions) => JiraResult<unknown> | undefined): void;
   /** Every JQL string searched, in order. */
   searches: string[];
   /** Canned GET responses for other paths (fields, serverInfo). */
@@ -84,6 +86,7 @@ export function createFakeJira(): FakeJira {
   const routes = new Map<string, unknown>();
   const comments: { issueId: string; body: unknown }[] = [];
   const searches: string[] = [];
+  const handlers: ((path: string, options: CallOptions) => JiraResult<unknown> | undefined)[] = [];
   let commentFailures: { error: JiraError; n: number } | undefined;
   let failures: { error: JiraError; n: number } | undefined;
   let requests = 0;
@@ -103,6 +106,10 @@ export function createFakeJira(): FakeJira {
     if (failures && failures.n > 0) {
       failures.n--;
       return { ok: false, error: failures.error };
+    }
+    for (const h of handlers) {
+      const handled = h(path, options);
+      if (handled) return handled as JiraResult<T>;
     }
     const commentMatch = /^\/rest\/api\/3\/issue\/([^/?]+)\/comment$/.exec(path);
     if (commentMatch && options.method === 'POST') {
@@ -169,6 +176,7 @@ export function createFakeJira(): FakeJira {
     log,
     routes,
     searches,
+    use: (h) => void handlers.push(h),
     comments,
     failComments: (error, n = 1) => void (commentFailures = { error, n }),
     request,

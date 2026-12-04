@@ -548,6 +548,33 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
         }
         break;
       }
+      case 'mkproject': {
+        const me = await client.get<{ accountId: string }>('/rest/api/3/myself');
+        const lead = me.ok ? me.data.accountId : undefined;
+        const created = await client.post('/rest/api/3/project', {
+          key: one(q, 'key'),
+          name: `Slipstream test ${one(q, 'key')}`,
+          projectTypeKey: 'software',
+          projectTemplateKey: 'com.pyxis.greenhopper.jira:gh-simplified-scrum-classic',
+          leadAccountId: lead,
+          assigneeType: 'PROJECT_LEAD',
+        });
+        report({ created });
+        break;
+      }
+      case 'rmproject':
+        report(await client.delete(jiraPath`/rest/api/3/project/${one(q, 'key')}`));
+        break;
+      case 'projectinfo': {
+        const r = await client.get<{ id: string; key: string }>(
+          jiraPath`/rest/api/3/project/${one(q, 'key')}`,
+        );
+        const b = await client.get(
+          withQuery('/rest/agile/1.0/board', { projectKeyOrId: one(q, 'key') }),
+        );
+        report({ project: r.ok ? [r.data.id, r.data.key] : r, boards: b });
+        break;
+      }
       case 'kvs':
         report(await kvsProbe());
         break;

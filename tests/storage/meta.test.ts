@@ -77,14 +77,18 @@ describe('MetaRepo (explicit expiry; the fake ignores TTL like live Forge does)'
     const meta = new MetaRepo(c.storage);
     await meta.fieldIds.set('', { sprintFieldId: 'customfield_10020', timeZone: 'Etc/UTC' });
     await meta.demo.set('', {
-      projectIds: ['1'],
-      projectKeys: ['SLIPPLAT'],
-      issueIds: [],
-      sprintIds: [],
-      versionIds: [],
-      loadedAt: 1,
-      slipStep: 'S1',
       status: 'ready',
+      phase: 'done',
+      progress: '',
+      day0: '2026-12-10',
+      loadedAt: 1,
+      projects: {},
+      boards: {},
+      sprints: {},
+      versions: {},
+      issues: {},
+      links: [],
+      slipStep: 'S1',
     });
     c.advance(7 * 24 * 3600 * 1000);
     expect(await meta.fieldIds.get()).toEqual({
