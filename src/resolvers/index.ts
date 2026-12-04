@@ -10,6 +10,7 @@ import { getPanelData } from '../services/panel';
 import { buildServices } from '../services/wire';
 import { getSettings, listProjects, saveSettings } from '../services/settings';
 import type { ActionResult, DashboardFilters } from '../shared/dto';
+import { createLogger } from '../log';
 import { createRepos } from '../storage';
 import { createForgeStorage } from '../storage/forge';
 import { probeTwg } from '../teams';
@@ -123,6 +124,12 @@ resolver.define('checkAccess', async (req) => {
     Date.now(),
     30 * 24 * 3_600_000,
   );
+  // No user data: only the outcome, so the result of manual check 1 can be read from the logs.
+  createLogger().info('access check', {
+    userAccess: userAccess.ok ? 'ok' : userAccess.kind,
+    twg: twg.state,
+    teams: twg.teams,
+  });
   return { userAccess, twg };
 });
 

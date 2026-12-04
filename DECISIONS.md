@@ -25,3 +25,9 @@ One line each: decision, reason, how to undo. Newest last.
 - Demo load and reset run as queue events (slices of 70 s that re-push themselves); Simulate slip and Rewind run inside the resolver. Reason: the resolver limit is 25 s. Undo: none needed.
 - At default alert levels (High, Critical), S3 posts 2 comments and S4 posts 4 (the Payments dependents hear about the new date again). Watch-level dependents get no comment. Reason: dedupe key includes the blocker ETA. Undo: change `alertSeverities`.
 - `scripts/seed` bundles with esbuild (devDependency, pinned) and runs the same seeder with an API token from env. The links it creates fire real events, so the app finds them itself. Undo: delete `scripts/seed` and the devDependency.
+- S2 done early: spike issues and versions were already gone; MOBL and PLAT dropped from watch settings; 5 old slip rows pruned; spike triggers, webtrigger and `src/spike/` removed. No probe kept: check 1 uses the settings button, and its outcome is now logged (`access check`, no user data). Undo: `git revert` the S2 commit.
+- Without the webtrigger, live checks now go through the UI or `forge logs`. Reason: the user asked for the real app only. Undo: re-add a webtrigger module.
+- `manage:jira-project` stays: without it Jira refused to set the demo project marker property (tested live 4 Dec). Undo: none.
+- Watch is shown in amber (Lozenge `moved`) with 🟡 in its label, and High with 🟠, so Watch is visibly at risk. Panel and dashboard say Watch items get no comment. Reason: the demo video must show every affected team. Undo: `SEVERITY_BADGE` in `src/shared/view.ts`.
+- Rovo actions use the same services as the panel and dashboard, read as the user with app fallback, accept the issue key from input or from the issue in view, and cap rows (15, 30, 20). Undo: `src/rovo/`.
+- `app.rovo`: tag `slipstrm`, description 67 chars, keywords dependencies/blockers/risk/slips (32 chars). Undo: manifest.

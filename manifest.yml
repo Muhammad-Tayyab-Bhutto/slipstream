@@ -18,33 +18,6 @@ modules:
         - avi:jira:deleted:issue
       filter:
         ignoreSelf: true
-    - key: spike-events
-      function: spikeEvent
-      events:
-        - avi:jira:updated:issue
-        - avi:jira:created:issue
-        - avi:jira:deleted:issue
-        - avi:jira:commented:issue
-        - avi:jira:created:issuelink
-        - avi:jira:deleted:issuelink
-    - key: spike-events-ignoreself
-      function: spikeEventIgnoreSelf
-      events:
-        - avi:jira:updated:issue
-        - avi:jira:commented:issue
-        - avi:jira:created:issuelink
-        - avi:jira:deleted:issuelink
-      filter:
-        ignoreSelf: true
-    - key: spike-events-expr
-      function: spikeEventExpr
-      events:
-        - avi:jira:updated:issue
-      filter:
-        expression: event.changelog != null && event.changelog.items.some(i => i.fieldId
-          == 'duedate' || i.fieldId == 'status' || i.fieldId ==
-          'customfield_10020' || i.fieldId == 'fixVersions')
-        onError: IGNORE_AND_LOG
   scheduledTrigger:
     - key: daily-recompute
       function: dailyRecompute
@@ -53,16 +26,6 @@ modules:
     - key: analyze-consumer
       queue: analyze
       function: analyzeConsumer
-  webtrigger:
-    - key: spike-probe
-      function: spikeProbe
-      response:
-        type: static
-        outputs:
-          - key: ok
-            statusCode: 200
-            contentType: text/plain
-            body: ok
   rovo:agent:
     - key: slipstream-agent
       name: Slipstream
@@ -90,7 +53,7 @@ modules:
       name: Get dependency risk
       function: getDependencyRiskFn
       actionVerb: GET
-      description: "Read-only. For one Jira issue: what blocks it, what it blocks, the risk level of each link, projected dates, owners, teams and a plain explanation. Use for risk, status or blockers of one issue."
+      description: 'Read-only. For one Jira issue: what blocks it, what it blocks, the risk level of each link, projected dates, owners, teams and a plain explanation. Use for risk, status or blockers of one issue.'
       inputs:
         issueKey:
           title: Issue key
@@ -101,7 +64,7 @@ modules:
       name: List at-risk dependencies
       function: listAtRiskFn
       actionVerb: GET
-      description: "Read-only. Lists the worst cross-team dependencies on the site, worst first, with counts per level. Use for what is at risk, what to look at first, or the status of a project."
+      description: 'Read-only. Lists the worst cross-team dependencies on the site, worst first, with counts per level. Use for what is at risk, what to look at first, or the status of a project.'
       inputs:
         project:
           title: Project key
@@ -122,7 +85,7 @@ modules:
       name: Get impact chain
       function: getImpactChainFn
       actionVerb: GET
-      description: "Read-only. For one blocker issue: every issue downstream of it, level by level, with team and risk level, and the teams affected. Use for what a slip would hit."
+      description: 'Read-only. For one blocker issue: every issue downstream of it, level by level, with team and risk level, and the teams affected. Use for what a slip would hit.'
       inputs:
         issueKey:
           title: Blocker issue key
@@ -168,14 +131,6 @@ modules:
       handler: index.listAtRiskDependenciesAction
     - key: getImpactChainFn
       handler: index.getImpactChainAction
-    - key: spikeEvent
-      handler: index.spikeEvent
-    - key: spikeEventIgnoreSelf
-      handler: index.spikeEventIgnoreSelf
-    - key: spikeEventExpr
-      handler: index.spikeEventExpr
-    - key: spikeProbe
-      handler: index.spikeProbe
 resources:
   - key: panel
     path: src/frontend/issue-panel/index.tsx

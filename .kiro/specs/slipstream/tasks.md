@@ -21,7 +21,7 @@ Deadline: 22 Dec 2026, 12:00 PT. Day 1 is the day you approve this spec. Tick a 
 
 ## Added after the live spike
 - [ ] S1 Wait for the `asUser` spike results (UI clicks), then finish D1.2 and VERIFIED.md.
-- [ ] S2 **Before the final build:** delete the spike issues (`summary ~ "Slipstream spike"`: PLAT-33510, MOBL-58..MOBL-62 or later) and the versions `spike-*` in MOBL; remove the spike page, webtrigger, probe and resolver modules, `src/spike/`, and the spike triggers from the manifest; revoke the webtrigger URL.
+- [x] S2 **Before the final build:** delete the spike issues (`summary ~ "Slipstream spike"`: PLAT-33510, MOBL-58..MOBL-62 or later) and the versions `spike-*` in MOBL; remove the spike page, webtrigger, probe and resolver modules, `src/spike/`, and the spike triggers from the manifest; revoke the webtrigger URL.
 - [ ] S3 Freeze the final scope list by 15 Dec (each change forces a major version and re-approval). Current list in docs/VERIFIED.md.
 - [ ] S4 Settings page: project picker (paged `GET /project/search`; this site has 25 projects, real sites more). The daily recompute and event handling only touch the projects picked there.
 - [ ] S5 Pin `@forge/cli` to an exact version in package.json.
@@ -53,13 +53,13 @@ Deadline: 22 Dec 2026, 12:00 PT. Day 1 is the day you approve this spec. Tick a 
 - [ ] D5.10 Commit and tag `m3`.
 
 ## Days 8-9: Rovo agent and actions (F7)
-- [ ] D8.1 [D] Re-read `rovo:agent` and `rovo:action` pages. Add three actions with input validation returning `{ok:false}` on bad input. [T]
-- [ ] D8.2 Agent prompt file (scope, refusal of unrelated topics, output format with severity emoji and text, use only action output, draft-message template). Conversation starters.
+- [x] D8.1 [D] Re-read `rovo:agent` and `rovo:action` pages. Add three actions with input validation returning `{ok:false}` on bad input. [T]
+- [x] D8.2 Agent prompt file (scope, refusal of unrelated topics, output format with severity emoji and text, use only action output, draft-message template). Conversation starters.
 - [ ] D8.3 T0: user identity in action context (`context.principal`), TWG inside actions (known failure reports); degrade to fallback. Test in Rovo chat on the dev site with the three example questions.
 - [ ] D8.4 Day 9 checkpoint: F1 to F8 (except F8) tested on a clean dev site. If not, F9 is cancelled.
 
 ## Day 10: MCP (F8)
-- [ ] D10.1 [D] Re-read `rovo:mcp` page and the hello-world MCP tutorial. Add `rovo:mcp` and `app.rovo` (tag ≤ 8, description ≤ 100, keywords ≤ 50 chars total). `forge lint`.
+- [x] D10.1 [D] Re-read `rovo:mcp` page and the hello-world MCP tutorial. Add `rovo:mcp` and `app.rovo` (tag ≤ 8, description ≤ 100, keywords ≤ 50 chars total). `forge lint`.
 - [ ] D10.2 Enable exposure as admin, connect an MCP client, call the three tools. Write exact steps in README.
 - [ ] D10.3 Commit and tag `m4`.
 

@@ -117,3 +117,12 @@ Final list: `storage:app`, `read:jira-work`, `write:jira-work`, `read:jira-user`
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | The app (no user) loads the full demo in about 2 minutes as queue slices: 3 projects, boards, 12 sprints, release 4.2, 11 stories, epics, 8 links, then analysis.                                                                       | `demoload` and `demostatus` probes          |
 | Simulate slip S1 to S3 gave SLIPPAY-1 critical, SLIPPAY-3 high and 2 comments. S4 gave 4 comments. Rewind then S3 again gave 2 comments (alert rows cleared, no duplicates). Comment text: "now projected 2026-12-25 (was 2026-12-11)". | `demoslip`, `demorewind`, `comments` probes |
+
+### Rovo actions and cleanup (block 4, live)
+
+| Finding                                                                                                                                                                                                        | Evidence                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| The three action functions return correct data on the dev site after the S3 slip: SLIPPAY-1 critical (blocked by SLIPPLAT-1, owner named), SLIPMOB-1 watch via SLIPPLAT-1, counts critical 1, high 1, watch 2. | Function called through the (now removed) probe |
+| Demo reset then load works end to end as the app. A project deleted without `enableUndo=false` stays in the Jira trash and blocks its key; the app's reset deletes for good.                                   | `demoreset`, `demoload`, `rmproject` probes     |
+| Removing `manage:jira-project` makes the project property write fail, so the demo marker cannot be set.                                                                                                        | Live load after scope removal                   |
+| `forge lint` accepts `rovo:agent`, `action`, `rovo:mcp` and `app.rovo`; action descriptions must be 255 characters or fewer.                                                                                   | `forge lint`                                    |

@@ -52,3 +52,6 @@ All work on Slipstream was done during the Codegeist 2026 submission period (aft
 - Locks, scheduling markers and caches store their own expiry (Forge TTL is lazy). Watched projects default to none.
 - Jira client treats an empty 2xx body as success (POST /issueLink).
 - Demo data: resumable seeder, Simulate slip (S3, S4), Rewind and Reset, a Demo tab in settings, and a `scripts/seed` fallback that uses an API token.
+- Rovo agent "Slipstream" with three read-only actions (dependency risk, at-risk list, impact chain), exposed as MCP tools; `app.rovo` metadata.
+- Watch items shown in amber with an explanation in the panel and dashboard.
+- Removed all spike code, triggers and the webtrigger; spike data deleted from the dev site.

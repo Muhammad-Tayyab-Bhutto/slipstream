@@ -223,7 +223,9 @@ const STEPS: Partial<Record<DemoPhase, Step>> = {
         });
         if (!created.ok)
           throw new Failure(
-            `Jira would not create the project ${p.key} (${created.error.kind}). The app needs permission to create projects.`,
+            created.error.kind === 'client'
+              ? `Jira would not create the project ${p.key}. A deleted project in the Jira trash may still hold that key: open Projects, then Trash, delete ${p.key} for good, and load again.`
+              : `Jira would not create the project ${p.key} (${created.error.kind}). The app needs permission to create projects.`,
           );
         id = String(created.data.id);
         const mark = await deps.jira.put(
