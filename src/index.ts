@@ -4,3 +4,9 @@ export { onJiraEvent, analyzeConsumer, dailyRecompute } from './triggers/wire';
 
 export { spikeEvent, spikeEventExpr, spikeEventIgnoreSelf } from './spike/events';
 export { spikeProbe } from './spike/probe';
+
+export {
+  getDependencyRiskAction,
+  getImpactChainAction,
+  listAtRiskDependenciesAction,
+} from './rovo/wire';

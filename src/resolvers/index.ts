@@ -1,7 +1,5 @@
 import Resolver from '@forge/resolver';
-import { ensureFieldIds } from '../analysis/fields';
 import { createJiraClient } from '../jira/client';
-import { createFallbackClient } from '../jira/fallback';
 import { forgeRequester } from '../jira/forge';
 import { rewindSlip, simulateSlip } from '../demo/actions';
 import { demoStatus, requestLoad, requestReset } from '../demo/runner';
@@ -9,17 +7,12 @@ import { buildDemoDeps } from '../demo/wire';
 import { acceptRisk, notifyOwner } from '../services/actions';
 import { getDashboard } from '../services/dashboard';
 import { getPanelData } from '../services/panel';
+import { buildServices } from '../services/wire';
 import { getSettings, listProjects, saveSettings } from '../services/settings';
 import type { ActionResult, DashboardFilters } from '../shared/dto';
 import { createRepos } from '../storage';
 import { createForgeStorage } from '../storage/forge';
-import {
-  CompositeTeamResolver,
-  JiraFallbackResolver,
-  TwgTeamResolver,
-  metaTeamCache,
-  probeTwg,
-} from '../teams';
+import { probeTwg } from '../teams';
 import { forgeTwgQuery } from '../teams/forge';
 
 /**
@@ -27,49 +20,7 @@ import { forgeTwgQuery } from '../teams/forge';
  * the panel, the dashboard and the Rovo actions all use the same code.
  */
 
-const BUDGET_MS = 20_000; // resolvers have 25 s
-
-async function build() {
-  const repos = createRepos(createForgeStorage());
-  const started = Date.now();
-  const app = createJiraClient({
-    request: forgeRequester('app'),
-    deadlineMs: started + BUDGET_MS,
-    maxRequests: 60,
-    maxAttempts: 2,
-  });
-  const user = createJiraClient({
-    request: forgeRequester('user'),
-    deadlineMs: started + BUDGET_MS,
-    maxRequests: 60,
-    maxAttempts: 2,
-  });
-  const jira = createFallbackClient(user, app);
-  const [settings, fieldIds] = await Promise.all([
-    repos.settings.get(),
-    ensureFieldIds(app, repos.meta, started),
-  ]);
-  return {
-    repos,
-    jira,
-    app,
-    settings,
-    fieldIds,
-    teams: new CompositeTeamResolver(
-      [
-        // Teamwork Graph is used only after the settings check proved it works; otherwise Jira answers.
-        new TwgTeamResolver(
-          forgeTwgQuery,
-          async () => (await repos.meta.twgStatus.get('', Date.now()))?.state === 'connected',
-        ),
-        new JiraFallbackResolver(),
-      ],
-      metaTeamCache(repos.meta),
-    ),
-    now: Date.now,
-  };
-}
-
+const build = () => buildServices(20_000);
 const issueKeyOf = (req: {
   payload?: { issueKey?: string };
   context?: { extension?: { issue?: { key?: string } } };

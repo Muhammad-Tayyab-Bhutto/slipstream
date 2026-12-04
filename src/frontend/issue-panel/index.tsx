@@ -188,6 +188,17 @@ function App() {
         </SectionMessage>
       ) : null}
 
+      {d.affectedTeams.length > 0 ? (
+        <Text>{`Teams affected: ${d.affectedTeams.join(', ')}`}</Text>
+      ) : null}
+      {[...d.blockedBy, ...d.blocking].some((r) => r.severity === 'watch') ? (
+        <SectionMessage appearance="warning" title="🟡 Watch items">
+          <Text>
+            A Watch item is not late yet, but its margin is thin. Watch items get no Jira comment,
+            so they are listed here.
+          </Text>
+        </SectionMessage>
+      ) : null}
       {showExplain ? (
         <SectionMessage appearance="discovery" title="Why">
           <Stack space="space.100">

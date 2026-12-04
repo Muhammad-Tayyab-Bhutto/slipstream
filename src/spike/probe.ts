@@ -566,7 +566,22 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
         break;
       }
       case 'rmproject':
-        report(await client.delete(jiraPath`/rest/api/3/project/${one(q, 'key')}`));
+        {
+          // Projects in the trash keep their key; read them by id from the trash listing.
+          const trashed = await client.get<{ values?: { id: string; key: string }[] }>(
+            '/rest/api/3/project/search?status=deleted&maxResults=50',
+          );
+          const hit = trashed.ok
+            ? trashed.data.values?.find((p) => p.key === one(q, 'key'))
+            : undefined;
+          report({
+            trashed: hit?.id,
+            deleted: await client.delete(
+              jiraPath`/rest/api/3/project/${hit?.id ?? one(q, 'key')}` + '?enableUndo=false',
+            ),
+          });
+          break;
+        }
         break;
       case 'projectinfo': {
         const r = await client.get<{ id: string; key: string }>(
@@ -576,6 +591,63 @@ export async function spikeProbe(req: { queryParameters: Query }): Promise<{ out
           withQuery('/rest/agile/1.0/board', { projectKeyOrId: one(q, 'key') }),
         );
         report({ project: r.ok ? [r.data.id, r.data.key] : r, boards: b });
+        break;
+      }
+      case 's2cleanup': {
+        const repos = createRepos(createForgeStorage());
+        const out: Record<string, unknown> = {};
+        const found = await client.post<{ issues?: { id: string; key: string }[] }>(
+          '/rest/api/3/search/jql',
+          { jql: 'summary ~ "Slipstream spike"', fields: ['summary'], maxResults: 100 },
+          { idempotent: true },
+        );
+        const issues = found.ok ? (found.data.issues ?? []) : [];
+        out.found = issues.map((i) => i.key);
+        const deleted: string[] = [];
+        for (const i of issues) {
+          const d = await client.delete(jiraPath`/rest/api/3/issue/${i.key}?deleteSubtasks=true`);
+          if (d.ok) deleted.push(i.key);
+          await repos.edges.deleteForIssue(i.id);
+          await repos.snapshots.delete(i.id);
+          await repos.alerts.clearForDependents([i.id]);
+        }
+        out.deleted = deleted;
+        const vs = await client.get<{ values?: { id: string; name: string }[] }>(
+          '/rest/api/3/project/MOBL/version?maxResults=100',
+        );
+        const gone: string[] = [];
+        for (const v of vs.ok ? (vs.data.values ?? []) : []) {
+          if (!v.name.startsWith('spike-')) continue;
+          const d = await client.delete(jiraPath`/rest/api/3/version/${v.id}`);
+          if (d.ok) gone.push(v.name);
+        }
+        out.versions = gone;
+        let pruned = 0;
+        for (let n = 0; n < 20; n++) {
+          const k = await repos.slips.prune(Math.floor(Date.now() / 1000) + 86_400, 100);
+          pruned += k;
+          if (k === 0) break;
+        }
+        out.slipsPruned = pruned;
+        const cur = await repos.settings.get();
+        const labels = { ...cur.projectTeamLabels };
+        delete labels.MOBL;
+        delete labels.PLAT;
+        out.settings = await repos.settings.save({
+          projects: cur.projects.filter((k) => k !== 'MOBL' && k !== 'PLAT'),
+          projectTeamLabels: labels,
+        });
+        report(out);
+        break;
+      }
+      case 'rovo': {
+        const w = await import('../rovo/wire');
+        const key = one(q, 'key');
+        report({
+          risk: await w.getDependencyRiskAction({ issueKey: key }),
+          chain: await w.getImpactChainAction({ issueKey: key }),
+          list: await w.listAtRiskDependenciesAction({ minSeverity: one(q, 'min') || undefined }),
+        });
         break;
       }
       case 'demostatus':

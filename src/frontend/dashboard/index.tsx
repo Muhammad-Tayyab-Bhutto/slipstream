@@ -143,6 +143,12 @@ function App() {
         <Counter label="Stale blockers" value={c.stale} />
         <Counter label="Slipped this week" value={c.slippedThisWeek} />
       </Inline>
+      {c.watch > 0 ? (
+        <Text>
+          🟡 Watch items are not late yet but have a thin margin. They get no Jira comment, so this
+          page is where to see them.
+        </Text>
+      ) : null}
       {c.truncated ? <Text>Counts are capped for speed on very large sites.</Text> : null}
 
       <Tabs id="dashboard-tabs">
