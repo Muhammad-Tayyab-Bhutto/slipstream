@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Slipstream</title>
+<style>
+body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#172B4D;background:#F7F8F9}
+header{background:#0C66E4;color:#fff;padding:18px 24px}header a{color:#fff;text-decoration:none;font-weight:700;font-size:20px}
+main{max-width:760px;margin:32px auto;background:#fff;padding:32px 40px;border-radius:12px;box-shadow:0 1px 3px rgba(9,30,66,.15)}
+h1{font-size:30px;margin-top:0}h2{font-size:21px;margin-top:28px}a{color:#0C66E4}code{background:#F1F2F4;padding:1px 5px;border-radius:4px}
+footer{text-align:center;color:#626F86;font-size:14px;padding:0 0 32px}footer a{color:#626F86}
+</style></head><body>
+<header><a href="../">Slipstream</a></header>
+<main>
+<h1 dir="auto">Slipstream privacy policy</h1>
+<p dir="auto">Last updated: 4 December 2026</p>
+<p dir="auto">Slipstream is an Atlassian Forge app for Jira Cloud, published by Muhammad Tayyab Bhutto, an independent developer. This page explains what data the app uses and stores.</p>
+<h2 dir="auto">Where data lives</h2>
+<ul dir="auto">
+<li>Slipstream runs entirely on Atlassian's Forge platform ("Runs on Atlassian").</li>
+<li>It makes <strong>no calls outside Atlassian</strong>: no external servers, analytics or third-party services.</li>
+<li>Everything it stores is kept in <strong>Forge storage</strong>, inside Atlassian's infrastructure, scoped to the Jira site where it is installed.</li>
+<li>The developer has no access to your Jira data.</li>
+</ul>
+<h2 dir="auto">What the app reads</h2>
+<p dir="auto">To find cross-team dependency risk, Slipstream reads, with the permissions you approve at install:</p>
+<ul dir="auto">
+<li>work items in the projects an admin chooses to watch;</li>
+<li>their links, sprints, fix versions, due dates and status;</li>
+<li>project details, such as the project lead.</li>
+</ul>
+<p dir="auto">When the Teamwork Graph integration is switched on, it also reads which teams a user belongs to.</p>
+<h2 dir="auto">What the app stores</h2>
+<p dir="auto">In Forge storage, Slipstream keeps:</p>
+<ul dir="auto">
+<li><strong>dependency data:</strong> issue keys, dates and risk levels for "blocks" links;</li>
+<li><strong>slip and alert history:</strong> which dependency changed, when, and the alert sent;</li>
+<li><strong>Atlassian account IDs:</strong>
+<ul dir="auto">
+<li>in the alert history, to record whom an alert comment mentioned;</li>
+<li>in a team cache that is kept for 24 hours, to name "who to talk to" on the blocking team;</li>
+</ul>
+</li>
+<li><strong>settings</strong> chosen by a Jira admin.</li>
+</ul>
+<p dir="auto">Slipstream does <strong>not</strong> store names, email addresses, work item summaries or comment text.</p>
+<p dir="auto">Slip and alert records are deleted automatically after <strong>30 days</strong>. Cached team data expires after <strong>24 hours</strong>.</p>
+<p dir="auto">The app's logs contain no names, emails, account IDs, summaries or comment text.</p>
+<h2 dir="auto">What the app writes to Jira</h2>
+<p dir="auto">Slipstream posts alert comments on blocked work items, mentioning the assignee and the blocker's owner. These comments are ordinary Jira content. They stay in Jira, under your site's own retention rules, until someone deletes them.</p>
+<p dir="auto">The optional demo creates three demo projects. "Reset demo" deletes them.</p>
+<h2 dir="auto">AI features</h2>
+<p dir="auto">The Slipstream Rovo agent and the MCP tools use Atlassian Rovo. Questions and answers are handled by Atlassian under Atlassian's own terms. Slipstream's actions are read-only and return the same data as the issue panel.</p>
+<h2 dir="auto">Data deletion</h2>
+<p dir="auto">When Slipstream is uninstalled, Atlassian deletes the app's Forge storage according to the Forge platform's data retention. Alert comments already posted in Jira are not removed automatically.</p>
+<h2 dir="auto">Contact</h2>
+<p dir="auto">Questions or requests: <a href="https://github.com/Muhammad-Tayyab-Bhutto/slipstream/issues">https://github.com/Muhammad-Tayyab-Bhutto/slipstream/issues</a></p>
+</main>
+<footer><a href="../privacy/">Privacy policy</a> · <a href="../terms/">Terms of service</a> · <a href="https://github.com/Muhammad-Tayyab-Bhutto/slipstream">Source</a></footer>
+</body></html>
